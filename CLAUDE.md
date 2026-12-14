@@ -86,9 +86,10 @@ Every driver has the same shape, so adding a brand never touches the screen:
 
 ```kotlin
 interface TvDriver {
-    suspend fun connect(tv: SavedTv)       // pair or reconnect
+    suspend fun connect(tv: SavedTv): SavedTv  // pair or reconnect; returns the TV with its new pairing key
     suspend fun sendKey(key: RemoteKey)    // our own key names: UP, DOWN, LEFT, RIGHT, OK, BACK, HOME, VOLUME_UP...
     suspend fun sendText(text: String) {}  // optional, if the TV supports typing
+    fun disconnect() {}
 }
 ```
 
@@ -124,6 +125,8 @@ Checks, in this order, with plain words on screen:
 - iPhone needs `NSLocalNetworkUsageDescription`, and `NSBonjourServices` for mDNS. SSDP multicast on iPhone may need
   Apple's multicast entitlement; until then iPhone users can type the IP.
 - Some Android phones need the `CHANGE_WIFI_MULTICAST_STATE` permission for SSDP replies.
+- Android 17 (target SDK 37) blocks the home network unless the app declares `ACCESS_LOCAL_NETWORK` and the user
+  allows it ("Nearby devices"). Without it, connections to the TV just time out. SSDP and mDNS need it too.
 
 ## Learning mode (Ahmed wants to learn by building, 2026-12-14)
 

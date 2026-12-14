@@ -13,4 +13,8 @@ data class SavedTv(
     val lastUsedAt: Long,
     val brand: TvBrand,
 
-)
+) {
+    // When printed (for example in a log), hide the pairing key: it's a secret.
+    override fun toString() =
+        "SavedTv(name=$name, brand=$brand, ip=$ipAddress, uniqueId=$uniqueId, paired=${pairingKey != null})"
+}

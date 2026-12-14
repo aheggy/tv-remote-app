@@ -1,0 +1,150 @@
+package com.aheggy.tvremote
+
+import android.app.Application
+import android.util.Log
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.aheggy.tvremote.data.SavedTvStore
+import com.aheggy.tvremote.tv.LgDriver
+import com.aheggy.tvremote.tv.RemoteKey
+import com.aheggy.tvremote.tv.SavedTv
+import com.aheggy.tvremote.tv.TvBrand
+import com.aheggy.tvremote.tv.TvDriver
+import com.aheggy.tvremote.tv.TvRefusedException
+import com.aheggy.tvremote.tv.isLocalIp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+private const val TAG = "TvManager"
+
+// Where we are with the TV.
+sealed interface Connection {
+    data object Idle : Connection        // not trying yet
+    data object Connecting : Connection
+    data object Connected : Connection
+    data class Failed(val message: String) : Connection
+}
+
+// Everything the screen needs to draw itself.
+data class UiState(
+    val tv: SavedTv? = null,              // the TV we use (or try to)
+    val connection: Connection = Connection.Idle,
+    val typingIp: Boolean = false,        // show the "type the IP" box
+    val ipError: String? = null,
+)
+
+// The TV manager: the screen calls this, and this hands each press to the right brand's driver.
+// It's a ViewModel, so it survives screen rotation and keeps the connection open.
+class TvManager(app: Application) : AndroidViewModel(app) {
+    private val store = SavedTvStore(app)
+    private var driver: TvDriver? = null
+    private var connectJob: Job? = null
+    private var started = false
+
+    private val _state = MutableStateFlow(UiState())
+    val state: StateFlow<UiState> = _state.asStateFlow()
+
+    // Called once the app may use the local network: open the last-used TV.
+    fun start() {
+        if (started) return
+        started = true
+        viewModelScope.launch {
+            val last = store.lastUsed()
+            if (last == null) _state.update { it.copy(typingIp = true) }
+            else connect(last)
+        }
+    }
+
+    // The user typed an IP and pressed Connect.
+    fun connectToIp(typed: String) {
+        val ip = typed.trim()
+        if (!isLocalIp(ip)) {
+            _state.update { it.copy(ipError = "That doesn't look like a home Wi-Fi address. It looks like 192.168.1.50.") }
+            return
+        }
+        viewModelScope.launch {
+            // Already saved? Reuse it, so we keep its pairing key and don't ask the TV again.
+            val tv = store.findByIp(ip) ?: SavedTv(
+                name = "",               // the driver fills in the TV's model name
+                ipAddress = ip,
+                uniqueId = "",           // filled in by discovery in Phase 3
+                pairingKey = null,
+                lastUsedAt = System.currentTimeMillis(),
+                brand = TvBrand.LG,      // the only brand so far
+            )
+            connect(tv)
+        }
+    }
+
+    fun retry() {
+        _state.value.tv?.let { connect(it) }
+    }
+
+    fun changeTv() = _state.update { it.copy(typingIp = true, ipError = null) }
+
+    fun cancelChangeTv() = _state.update { it.copy(typingIp = false, ipError = null) }
+
+    // A remote button was pressed.
+    fun press(key: RemoteKey) {
+        val d = driver ?: return
+        if (_state.value.connection != Connection.Connected) return
+        viewModelScope.launch {
+            try {
+                d.sendKey(key)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The connection dropped (TV slept, Wi-Fi blinked). Reconnect, then send the press again.
+                Log.d(TAG, "Send failed, reconnecting: ${e.message}")
+                _state.value.tv?.let { connect(it, thenSend = key) }
+            }
+        }
+    }
+
+    // Connects to a TV, saves it, and remembers it as the last used.
+    private fun connect(tv: SavedTv, thenSend: RemoteKey? = null) {
+        connectJob?.cancel()
+        driver?.disconnect()
+        driver = null
+        _state.update { it.copy(tv = tv, connection = Connection.Connecting, typingIp = false, ipError = null) }
+
+        connectJob = viewModelScope.launch {
+            val d = driverFor(tv.brand)
+            try {
+                val connected = d.connect(tv).copy(lastUsedAt = System.currentTimeMillis())
+                store.save(connected)
+                driver = d
+                _state.update { it.copy(tv = connected, connection = Connection.Connected) }
+                thenSend?.let { runCatching { d.sendKey(it) } }
+            } catch (e: CancellationException) {
+                d.disconnect()
+                throw e
+            } catch (e: TvRefusedException) {
+                fail(e.message ?: "The TV said no.")
+            } catch (e: Exception) {
+                Log.d(TAG, "Connect failed: ${e.message}")
+                fail(
+                    "Couldn't reach the TV at ${tv.ipAddress}. Check that the TV is on, " +
+                        "on the same Wi-Fi as this phone, and that \"LG Connect Apps\" is on in the TV's settings."
+                )
+            }
+        }
+    }
+
+    private fun fail(message: String) = _state.update { it.copy(connection = Connection.Failed(message)) }
+
+    // One driver per brand. Adding a brand means one new line here, never a screen change.
+    private fun driverFor(brand: TvBrand): TvDriver = when (brand) {
+        TvBrand.LG -> LgDriver()
+        TvBrand.SAMSUNG, TvBrand.GOOGLE_TV -> error("$brand isn't supported yet")
+    }
+
+    override fun onCleared() {
+        driver?.disconnect()
+    }
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Older LG TVs only speak plain ws:// on port 3000, which Android blocks by default.
+  This app only ever talks to TVs on the home network (no servers), so plain traffic is allowed.
+  Secure connections to TVs (self-signed certificates) are checked in code, for the TV's local IP only.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

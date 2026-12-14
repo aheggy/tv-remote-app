@@ -10,6 +10,9 @@ Tick a box `[x]` when the step works on a real phone and TV, and commit.
 - 2026-12-14: Pricing decided later, after the app is on the store. No ads or payment SDK until then.
 - 2026-12-14: Ahmed can test on an LG (webOS) TV. No Samsung TV and no Google TV device yet, so Phase 1 starts with LG.
 - 2026-12-14: Android package name: `com.aheggy.tvremote`.
+- 2026-12-14: Ahmed asked Claude to build the first version (Phase 1 + saving the TV) without learning-mode pauses.
+  Code written and builds; not yet tested on the real LG TV, so its steps stay unticked until they work there.
+- 2026-12-14: `TvDriver.connect` returns the updated `SavedTv` (with the new pairing key); drivers have `disconnect()`.
 
 ## Phase 0: Set up (one session)
 - [x] Ask Ahmed which TVs he can test on (brand, model year) and whether he has a Google TV stick/box.
@@ -24,6 +27,7 @@ Tick a box `[x]` when the step works on a real phone and TV, and commit.
 ## Phase 1: First real brand, typed IP
 Start with the brand Ahmed owns. If he owns none of the three, start with Google TV on a low-cost stick.
 - [ ] Prove the protocol from the laptop first (small script), so we know the TV answers.
+      Script ready: `node tools/lg-test.mjs`.
 - [ ] Write that brand's driver (see the protocol table in `CLAUDE.md`).
 - [ ] Text box to type the TV's IP. Pair (Allow on TV, or code from the TV screen).
 - [ ] All remote buttons work. Clear message when the TV doesn't answer.

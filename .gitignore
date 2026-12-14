@@ -7,3 +7,6 @@ local.properties
 build/
 *.iml
 .DS_Store
+
+# LG pairing key from tools/lg-test.mjs (a secret, never commit)
+tools/.lg-client-key
