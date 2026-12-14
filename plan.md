@@ -1,0 +1,84 @@
+# Build plan: TV Remote App
+
+Android first (Kotlin + Jetpack Compose), then iPhone (Swift + SwiftUI). Brands: Samsung, LG, Google TV.
+Finish each phase before the next. Every phase ends with something Ahmed can hold and test on a real TV.
+Tick a box `[x]` when the step works on a real phone and TV, and commit.
+
+## Decisions log
+- 2026-12-14: Native stack: Kotlin + Jetpack Compose for Android, Swift + SwiftUI for iPhone. Android first.
+- 2026-12-14: First brands Samsung, LG, Google TV. Roku later. No IR. No servers.
+- 2026-12-14: Pricing decided later, after the app is on the store. No ads or payment SDK until then.
+- Open: which TV brand Ahmed owns for testing (ask at Phase 1, step 1).
+
+## Phase 0: Set up (one session)
+- [ ] Ask Ahmed which TVs he can test on (brand, model year) and whether he has a Google TV stick/box.
+- [ ] Create the Android project in `android/`: Kotlin, Jetpack Compose, Material 3, min SDK 26.
+      Package name like `com.aheggy.tvremote` (ask Ahmed to confirm the name).
+- [ ] Add `.gitignore` for Android Studio / Gradle, and a short `README.md`.
+- [ ] Empty remote screen with the fixed button layout: power, volume up/down, mute, D-pad, OK,
+      back, home, play/pause. Buttons only log the key for now.
+- [ ] Add the `TvDriver` interface, `RemoteKey` enum, `SavedTv` model and a `FakeDriver` that logs.
+- **Done when:** the app runs on Ahmed's Android phone and every button logs its key.
+
+## Phase 1: First real brand, typed IP
+Start with the brand Ahmed owns. If he owns none of the three, start with Google TV on a low-cost stick.
+- [ ] Prove the protocol from the laptop first (small script), so we know the TV answers.
+- [ ] Write that brand's driver (see the protocol table in `CLAUDE.md`).
+- [ ] Text box to type the TV's IP. Pair (Allow on TV, or code from the TV screen).
+- [ ] All remote buttons work. Clear message when the TV doesn't answer.
+- **Done when:** every button works on the real TV.
+
+## Phase 2: Remember the TV
+- [ ] Save the TV: name, brand, IP, unique ID, pairing key (encrypted with Android Keystore).
+- [ ] Open the app → goes straight to the last TV and reconnects with no new pairing.
+- [ ] If the last IP fails: rescan, find the TV by its unique ID, update the IP, reconnect silently.
+- **Done when:** close the app, reopen it, and the remote works with no setup. Also after the router gives the TV a new IP.
+
+## Phase 3: Find TVs on Wi-Fi
+- [ ] SSDP search for Samsung and LG (with `MulticastLock` and `CHANGE_WIFI_MULTICAST_STATE`).
+- [ ] mDNS search for Google TV with `NsdManager` (`_androidtvremote2._tcp`).
+- [ ] List of found TVs with their names; tap to pair and save. Keep "type the IP" as a backup.
+- **Done when:** the TV shows up in the list within a few seconds.
+
+## Phase 4: The other two brands
+- [ ] Samsung driver (WSS 8002, token, `KEY_` names, self-signed cert for local IP only).
+- [ ] LG driver (WebSocket 3000/3001, client key, pointer socket for arrows and OK).
+- [ ] Google TV driver (Remote v2: pair on 6467 with the on-screen code, control on 6466, saved client certificate).
+      (Skip whichever one was done in Phase 1.)
+- [ ] Typing text where the TV supports it. Power on with Wake-on-LAN for Samsung and LG.
+- **Done when:** each brand Ahmed can test pairs once and works every time the app opens.
+
+## Phase 5: Mixed home + connection fixer + polish
+- [ ] Saved TVs list: rename, delete, switch in one tap, remembers the last one. Buttons never move.
+- [ ] Connection fixer screen (steps in `CLAUDE.md`): Wi-Fi check, same-network check, brand tips
+      (Samsung "Deny" reset, LG Connect Apps), type IP by hand, fixed-IP tip.
+- [ ] Auto-reconnect when the connection drops.
+- [ ] Nice remote: round D-pad, big OK, hold-to-repeat volume, small vibration on press, keyboard button.
+- **Done when:** Ahmed uses it a whole evening without the real remote, and the fixer gets him back when he turns Wi-Fi off and on.
+
+## Phase 6: Google Play launch
+- [ ] App icon, name (brand names only to say which TVs work, no logos).
+- [ ] Short privacy policy: the app only talks to TVs on the home network, nothing leaves the phone.
+- [ ] Signed release build (AAB). Google Play Console account (one-time fee; check the current price, Ahmed pays).
+- [ ] Internal testing → closed testing (Google's tester rules for new accounts) → public release.
+- **Done when:** the app is live on Google Play.
+
+## Phase 7: iPhone app
+- [ ] Create the SwiftUI project in `ios/` in Xcode on the Mac.
+- [ ] Port the same design: `TvDriver` protocol, `RemoteKey`, `SavedTv`, the same screens.
+- [ ] Drivers with `URLSessionWebSocketTask` (Samsung, LG) and Network framework (Google TV TLS, Bonjour).
+- [ ] Info.plist: `NSLocalNetworkUsageDescription`, `NSBonjourServices`. Request Apple's multicast
+      entitlement for SSDP; until it's granted, iPhone users find Samsung/LG by typing the IP.
+- [ ] Pairing keys in Keychain. Same reconnect-by-unique-ID rule.
+- **Done when:** all three brands work on Ahmed's iPhone or a test iPhone.
+
+## Phase 8: App Store launch
+- [ ] Apple Developer account (yearly fee; check the current price, Ahmed pays).
+- [ ] Explain clearly in the review notes what makes it different (connection fixer, mixed home, no ads),
+      because Apple now rejects copies of apps that are already common.
+- [ ] TestFlight, then release.
+
+## Later (not now)
+- Pricing decision (free, or about $1 one-time).
+- Roku (check Roku's rules for mobile apps first), Fire TV.
+- Arabic language.
