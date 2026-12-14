@@ -14,6 +14,12 @@ Tick a box `[x]` when the step works on a real phone and TV, and commit.
   Code written and builds; not yet tested on the real LG TV, so its steps stay unticked until they work there.
 - 2026-12-14: `TvDriver.connect` returns the updated `SavedTv` (with the new pairing key); drivers have `disconnect()`.
 
+## Next session starts here
+1. Ahmed tests the first version on his phone and LG TV: pairing prompt, every button, reopen without a new prompt.
+   Failures go in `LESSONS.md` (with Logcat lines from `tag:LgDriver` / `tag:TvManager`, IP hidden), then fix.
+2. Tick the Phase 1 and Phase 2 steps that work on the real TV.
+3. Back to learning mode: walk Ahmed through the new code (`LgDriver`, `TvManager`, `SavedTvStore`, `AppScreen`).
+
 ## Phase 0: Set up (one session)
 - [x] Ask Ahmed which TVs he can test on (brand, model year) and whether he has a Google TV stick/box.
 - [x] Create the Android project in `android/`: Kotlin, Jetpack Compose, Material 3, min SDK 26.
