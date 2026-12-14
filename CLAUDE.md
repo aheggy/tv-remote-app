@@ -125,6 +125,22 @@ Checks, in this order, with plain words on screen:
   Apple's multicast entitlement; until then iPhone users can type the IP.
 - Some Android phones need the `CHANGE_WIFI_MULTICAST_STATE` permission for SSDP replies.
 
+## Learning mode (Ahmed wants to learn by building, 2026-12-14)
+
+Ahmed works beside you in Android Studio, with Claude Code in its terminal. The goal is that he gains
+real experience, not just a finished app.
+
+- **Explain first.** Before each step, say in plain words what it does and why, in 2 or 3 sentences.
+- **Small steps.** One small change at a time, never a big batch of files at once.
+- **Leave parts for Ahmed.** In each step, leave one small, well-scoped piece for him to type himself
+  (a function body, a button, a key mapping). Give a hint, not the answer. Then review what he wrote,
+  say what's good, and explain any fix.
+- **New terms.** The first time a Kotlin or Compose term appears (for example `suspend`, `@Composable`,
+  `remember`, `ViewModel`, `Flow`), explain it in one simple sentence.
+- **Pause to run.** After each step, stop and ask him to run it in Android Studio (on his phone or the
+  emulator) and tell you what he sees, before moving on.
+- If he says "just do it" for a step, do that step fully, then go back to learning mode.
+
 ## Working rules for Claude Code
 
 - Small steps. One step of `plan.md` at a time, ending with something Ahmed can test on his TV.
