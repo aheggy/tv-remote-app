@@ -8,13 +8,14 @@ Tick a box `[x]` when the step works on a real phone and TV, and commit.
 - 2026-12-14: Native stack: Kotlin + Jetpack Compose for Android, Swift + SwiftUI for iPhone. Android first.
 - 2026-12-14: First brands Samsung, LG, Google TV. Roku later. No IR. No servers.
 - 2026-12-14: Pricing decided later, after the app is on the store. No ads or payment SDK until then.
-- Open: which TV brand Ahmed owns for testing (ask at Phase 1, step 1).
+- 2026-12-14: Ahmed can test on an LG (webOS) TV. No Samsung TV and no Google TV device yet, so Phase 1 starts with LG.
+- 2026-12-14: Android package name: `com.aheggy.tvremote`.
 
 ## Phase 0: Set up (one session)
-- [ ] Ask Ahmed which TVs he can test on (brand, model year) and whether he has a Google TV stick/box.
-- [ ] Create the Android project in `android/`: Kotlin, Jetpack Compose, Material 3, min SDK 26.
+- [x] Ask Ahmed which TVs he can test on (brand, model year) and whether he has a Google TV stick/box.
+- [x] Create the Android project in `android/`: Kotlin, Jetpack Compose, Material 3, min SDK 26.
       Package name like `com.aheggy.tvremote` (ask Ahmed to confirm the name).
-- [ ] Add `.gitignore` for Android Studio / Gradle, and a short `README.md`.
+- [x] Add `.gitignore` for Android Studio / Gradle, and a short `README.md`.
 - [ ] Empty remote screen with the fixed button layout: power, volume up/down, mute, D-pad, OK,
       back, home, play/pause. Buttons only log the key for now.
 - [ ] Add the `TvDriver` interface, `RemoteKey` enum, `SavedTv` model and a `FakeDriver` that logs.

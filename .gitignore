@@ -1,0 +1,9 @@
+# Editor settings for the whole repo (each person's own)
+.idea/
+
+# Android: machine-specific paths and build output
+local.properties
+.gradle/
+build/
+*.iml
+.DS_Store
