@@ -18,7 +18,7 @@ Tick a box `[x]` when the step works on a real phone and TV, and commit.
 - [x] Add `.gitignore` for Android Studio / Gradle, and a short `README.md`.
 - [x] Empty remote screen with the fixed button layout: power, volume up/down, mute, D-pad, OK,
       back, home, play/pause. Buttons only log the key for now.
-- [ ] Add the `TvDriver` interface, `RemoteKey` enum, `SavedTv` model and a `FakeDriver` that logs.
+- [x] Add the `TvDriver` interface, `RemoteKey` enum, `SavedTv` model and a `FakeDriver` that logs.
 - **Done when:** the app runs on Ahmed's Android phone and every button logs its key.
 
 ## Phase 1: First real brand, typed IP

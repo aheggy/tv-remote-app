@@ -1,6 +1,5 @@
 package com.aheggy.tvremote.ui
 
-import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,18 +11,28 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.aheggy.tvremote.tv.FakeDriver
+import com.aheggy.tvremote.tv.RemoteKey
+import com.aheggy.tvremote.tv.TvDriver
 import com.aheggy.tvremote.ui.theme.TVRemoteTheme
-
-// Tag for our log lines, so we can filter them in Logcat.
-private const val TAG = "Remote"
+import kotlinx.coroutines.launch
 
 // The whole remote. Buttons stay in fixed places so users always find them.
+// The screen doesn't know which TV brand it talks to: it only uses TvDriver.
 @Composable
-fun RemoteScreen(modifier: Modifier = Modifier) {
+fun RemoteScreen(driver: TvDriver, modifier: Modifier = Modifier) {
+    // A scope tied to this screen, for running suspend functions from a tap.
+    val scope = rememberCoroutineScope()
+    // What every button does when tapped: hand its key to the driver.
+    val press: (RemoteKey) -> Unit = { key ->
+        scope.launch { driver.sendKey(key) }
+    }
+
     // Column = stack things top to bottom.
     Column(
         modifier = modifier.fillMaxSize().padding(16.dp),
@@ -32,47 +41,44 @@ fun RemoteScreen(modifier: Modifier = Modifier) {
     ) {
         // Row = put things side by side.
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            RemoteButton("Power", "POWER")
-            RemoteButton("Mute", "MUTE")
+            RemoteButton("Power", RemoteKey.POWER, press)
+            RemoteButton("Mute", RemoteKey.MUTE, press)
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            RemoteButton("Vol −", "VOLUME_DOWN")
-            RemoteButton("Vol +", "VOLUME_UP")
+            RemoteButton("Vol −", RemoteKey.VOLUME_DOWN, press)
+            RemoteButton("Vol +", RemoteKey.VOLUME_UP, press)
         }
 
         Spacer(Modifier.height(16.dp))
 
         // The arrow pad: up, then left / OK / right, then down.
-        RemoteButton("▲", "UP")
+        RemoteButton("▲", RemoteKey.UP, press)
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            RemoteButton("◀", "LEFT")
-            RemoteButton("OK", "OK")
-            RemoteButton("▶", "RIGHT")
+            RemoteButton("◀", RemoteKey.LEFT, press)
+            RemoteButton("OK", RemoteKey.OK, press)
+            RemoteButton("▶", RemoteKey.RIGHT, press)
         }
-        RemoteButton("▼", "DOWN")
+        RemoteButton("▼", RemoteKey.DOWN, press)
 
         Spacer(Modifier.height(16.dp))
 
-        // TODO(Ahmed): add a Row here with three buttons: Back, Home, Play/Pause.
-        // Key names: "BACK", "HOME", "PLAY_PAUSE". Copy the shape of the Power/Mute row.
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            RemoteButton("Back", "BACK")
-            RemoteButton("Home", "HOME")
-            RemoteButton("Play/Pause", "PLAY_PAUSE")
+            RemoteButton("Back", RemoteKey.BACK, press)
+            RemoteButton("Home", RemoteKey.HOME, press)
+            RemoteButton("Play/Pause", RemoteKey.PLAY_PAUSE, press)
         }
     }
 }
 
-// One remote button. For now a tap only logs the key name.
-// Later it will send the key to the TV.
+// One remote button. A tap calls onPress with this button's key.
 @Composable
-fun RemoteButton(label: String, key: String) {
+fun RemoteButton(label: String, key: RemoteKey, onPress: (RemoteKey) -> Unit) {
     Button(
-        onClick = { Log.d(TAG, "Pressed $key") },
+        onClick = { onPress(key) },
         modifier = Modifier.size(width = 96.dp, height = 56.dp)
     ) {
         Text(label)
@@ -84,6 +90,6 @@ fun RemoteButton(label: String, key: String) {
 @Composable
 fun RemoteScreenPreview() {
     TVRemoteTheme {
-        RemoteScreen()
+        RemoteScreen(driver = FakeDriver())
     }
 }

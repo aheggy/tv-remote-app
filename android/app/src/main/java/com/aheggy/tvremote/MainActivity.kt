@@ -11,10 +11,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import com.aheggy.tvremote.tv.FakeDriver
 import com.aheggy.tvremote.ui.RemoteScreen
 import com.aheggy.tvremote.ui.theme.TVRemoteTheme
 
 class MainActivity : ComponentActivity() {
+    // For now a pretend TV. In Phase 1 this becomes the real LG driver.
+    private val driver = FakeDriver()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -22,7 +26,7 @@ class MainActivity : ComponentActivity() {
             TVRemoteTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     // Show the remote instead of "Hello Android".
-                    RemoteScreen(modifier = Modifier.padding(innerPadding))
+                    RemoteScreen(driver = driver, modifier = Modifier.padding(innerPadding))
                 }
             }
         }
