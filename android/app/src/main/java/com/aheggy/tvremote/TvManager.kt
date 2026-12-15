@@ -14,6 +14,7 @@ import com.aheggy.tvremote.tv.TvBrand
 import com.aheggy.tvremote.tv.TvDriver
 import com.aheggy.tvremote.tv.TvRefusedException
 import com.aheggy.tvremote.tv.findMovedTv
+import com.aheggy.tvremote.tv.isSameTvAs
 import com.aheggy.tvremote.tv.isLocalIp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -43,6 +44,7 @@ data class UiState(
     val foundTvs: List<FoundTv> = emptyList(),
     val scannedOnce: Boolean = false,     // so "No TVs found" shows only after a real search
     val fixerOpen: Boolean = false,       // show the connection fixer instead of the remote
+    val savedTvs: List<SavedTv> = emptyList(),  // every TV the user added, for the "Your TVs" list
 )
 
 // The TV manager: the screen calls this, and this hands each press to the right brand's driver.
@@ -63,6 +65,7 @@ class TvManager(app: Application) : AndroidViewModel(app) {
         if (started) return
         started = true
         viewModelScope.launch {
+            refreshSaved()
             val last = store.lastUsed()
             if (last == null) {
                 _state.update { it.copy(choosingTv = true) }
@@ -151,6 +154,48 @@ class TvManager(app: Application) : AndroidViewModel(app) {
 
     fun closeFixer() = _state.update { it.copy(fixerOpen = false) }
 
+    // --- Saved TVs ---
+
+    // Reads the saved TVs again, so the "Your TVs" list is up to date.
+    private suspend fun refreshSaved() {
+        val saved = store.all().sortedByDescending { it.lastUsedAt }   // most recently used first
+        _state.update { it.copy(savedTvs = saved) }
+    }
+
+    // The user tapped a saved TV: switch to it. Its saved key means no new prompt on the TV.
+    fun switchTo(tv: SavedTv) {
+        val s = _state.value
+        // Tapped the TV that's already connected: just go back to the remote, no reconnect.
+        if (s.tv?.isSameTvAs(tv) == true && s.connection == Connection.Connected) cancelChangeTv()
+        else connect(tv)
+    }
+
+    fun renameTv(tv: SavedTv, newName: String) {
+        val name = newName.trim()
+        if (name.isEmpty()) return
+        viewModelScope.launch {
+            store.save(tv.copy(name = name))
+            refreshSaved()
+            // If it's the TV we use now, update it on screen too, so the next save keeps the new name.
+            _state.update { s -> if (s.tv?.isSameTvAs(tv) == true) s.copy(tv = s.tv.copy(name = name)) else s }
+        }
+    }
+
+    fun deleteTv(tv: SavedTv) {
+        viewModelScope.launch {
+            store.delete(tv)
+            refreshSaved()
+            if (_state.value.tv?.isSameTvAs(tv) == true) {
+                // We deleted the TV we were using: disconnect and show the list to pick another.
+                connectJob?.cancel()
+                driver?.disconnect()
+                driver = null
+                _state.update { it.copy(tv = null, connection = Connection.Idle, choosingTv = true) }
+                findTvs()
+            }
+        }
+    }
+
     // A remote button was pressed.
     fun press(key: RemoteKey) {
         val d = driver ?: return
@@ -181,6 +226,7 @@ class TvManager(app: Application) : AndroidViewModel(app) {
             try {
                 val connected = d.connect(tv).copy(lastUsedAt = System.currentTimeMillis())
                 store.save(connected)
+                refreshSaved()
                 driver = d
                 _state.update { it.copy(tv = connected, connection = Connection.Connected) }
                 thenSend?.let { runCatching { d.sendKey(it) } }

@@ -15,7 +15,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import com.aheggy.tvremote.tv.FoundTv
+import com.aheggy.tvremote.tv.SavedTv
+import com.aheggy.tvremote.tv.isSaved
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -40,7 +44,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aheggy.tvremote.Connection
 import com.aheggy.tvremote.TvManager
-import com.aheggy.tvremote.tv.TvBrand
 import com.aheggy.tvremote.UiState
 
 // Android 17 (API 37) asks the user before an app may reach devices on the home network.
@@ -97,6 +100,9 @@ fun AppScreen(modifier: Modifier = Modifier, manager: TvManager = viewModel()) {
                 state = state,
                 onFindTvs = manager::findTvs,
                 onPickFound = manager::connectToFound,
+                onPickSaved = manager::switchTo,
+                onRenameTv = manager::renameTv,
+                onDeleteTv = manager::deleteTv,
                 onOpenFixer = manager::openFixer,
                 onRetry = manager::retry,
                 onChangeTv = manager::changeTv,
@@ -122,12 +128,15 @@ private fun PermissionCard(onAllow: () -> Unit, onOpenSettings: () -> Unit) {
     }
 }
 
-// The TV part: pick a TV from the Wi-Fi scan, or show which TV we use and how the connection is going.
+// The TV part: pick a saved TV or one from the Wi-Fi scan, or show which TV we use and how the connection is going.
 @Composable
 private fun TvCard(
     state: UiState,
     onFindTvs: () -> Unit,
     onPickFound: (FoundTv) -> Unit,
+    onPickSaved: (SavedTv) -> Unit,
+    onRenameTv: (SavedTv, String) -> Unit,
+    onDeleteTv: (SavedTv) -> Unit,
     onOpenFixer: () -> Unit,
     onRetry: () -> Unit,
     onChangeTv: () -> Unit,
@@ -137,7 +146,20 @@ private fun TvCard(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val tv = state.tv
             if (tv == null || state.choosingTv) {
+                val hasSaved = state.savedTvs.isNotEmpty()
+                if (hasSaved) {
+                    SavedTvList(
+                        saved = state.savedTvs,
+                        current = tv,
+                        onPick = onPickSaved,
+                        onRename = onRenameTv,
+                        onDelete = onDeleteTv,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
                 FoundTvList(
+                    title = if (hasSaved) "Other TVs on your Wi-Fi" else "TVs on your Wi-Fi",
+                    found = state.foundTvs.filterNot { it.isSaved(state.savedTvs) },  // saved ones are listed above
                     state = state,
                     onFindTvs = onFindTvs,
                     onPick = onPickFound,
@@ -147,7 +169,7 @@ private fun TvCard(
                 return@Column
             }
 
-            Text(tv.name.ifBlank { "LG TV" }, style = MaterialTheme.typography.titleMedium)
+            Text(displayName(tv), style = MaterialTheme.typography.titleMedium)
             Text(tv.ipAddress, style = MaterialTheme.typography.bodySmall)
 
             when (val c = state.connection) {
@@ -179,16 +201,18 @@ private fun TvCard(
     }
 }
 
-// TVs the Wi-Fi scan found. Tap one to connect.
+// TVs the Wi-Fi scan found (and not saved yet). Tap one to connect.
 @Composable
 private fun FoundTvList(
+    title: String,
+    found: List<FoundTv>,
     state: UiState,
     onFindTvs: () -> Unit,
     onPick: (FoundTv) -> Unit,
     onOpenFixer: () -> Unit,
     onCancel: (() -> Unit)?,
 ) {
-    Text("TVs on your Wi-Fi", style = MaterialTheme.typography.titleMedium)
+    Text(title, style = MaterialTheme.typography.titleMedium)
     when {
         state.scanning -> Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -197,16 +221,17 @@ private fun FoundTvList(
             CircularProgressIndicator(Modifier.size(24.dp))
             Text("Looking for TVs…")
         }
-        state.foundTvs.isEmpty() && state.scannedOnce -> {
+        found.isEmpty() && state.scannedOnce -> {
             Text(
-                "No TVs found. Check that the TV is on and on the same Wi-Fi as this phone. " +
+                if (state.savedTvs.isNotEmpty()) "No other TVs found."
+                else "No TVs found. Check that the TV is on and on the same Wi-Fi as this phone. " +
                     "On LG, turn on \"LG Connect Apps\" in the TV's settings.",
                 style = MaterialTheme.typography.bodySmall
             )
-            // Shown only when the scan found nothing: opens the step-by-step help.
+            // Shown only when the scan found nothing new: opens the step-by-step help.
             Button(onClick = onOpenFixer) { Text("Can't find your TV?") }
         }
-        else -> state.foundTvs.forEach { found ->
+        else -> found.forEach { found ->
             FoundTvRow(tv = found, onClick = { onPick(found) })
         }
     }
@@ -222,10 +247,7 @@ fun FoundTvRow(tv: FoundTv, onClick: () -> Unit) {
     OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth()) {
             // Top line: the TV's name
-            Text(
-                if (tv.brand == TvBrand.LG) "LG TV" else "TV",
-                style = MaterialTheme.typography.titleSmall
-            )
+            Text(brandName(tv.brand), style = MaterialTheme.typography.titleSmall)
             // Bottom line: the IP, smaller
             Text(tv.ipAddress, style = MaterialTheme.typography.bodySmall)
         }

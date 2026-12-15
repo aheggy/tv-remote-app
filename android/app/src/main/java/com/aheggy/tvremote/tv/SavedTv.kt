@@ -18,3 +18,14 @@ data class SavedTv(
     override fun toString() =
         "SavedTv(name=$name, brand=$brand, ip=$ipAddress, uniqueId=$uniqueId, paired=${pairingKey != null})"
 }
+
+// Same TV = same unique ID. A TV saved before discovery has no ID yet, so then: same brand and IP.
+fun SavedTv.isSameTvAs(other: SavedTv): Boolean =
+    if (uniqueId.isNotBlank() && other.uniqueId.isNotBlank()) uniqueId == other.uniqueId
+    else brand == other.brand && ipAddress == other.ipAddress
+
+// Is this TV from the scan one we already saved? Same rule as isSameTvAs.
+fun FoundTv.isSaved(saved: List<SavedTv>): Boolean = saved.any {
+    if (uniqueId.isNotBlank() && it.uniqueId.isNotBlank()) uniqueId == it.uniqueId
+    else brand == it.brand && ipAddress == it.ipAddress
+}

@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.aheggy.tvremote.tv.SavedTv
 import com.aheggy.tvremote.tv.TvBrand
+import com.aheggy.tvremote.tv.isSameTvAs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -36,15 +37,17 @@ class SavedTvStore(private val context: Context) {
     // Adds the TV, or replaces the saved copy of the same TV.
     suspend fun save(tv: SavedTv) = withContext(Dispatchers.IO) {
         context.dataStore.edit { prefs ->
-            val others = fromJson(prefs[TVS]).filterNot { isSameTv(it, tv) }
+            val others = fromJson(prefs[TVS]).filterNot { it.isSameTvAs(tv) }
             prefs[TVS] = toJson(others + tv)
         }
     }
 
-    // Same TV = same unique ID. Until discovery gives us unique IDs (Phase 3), same brand and IP.
-    private fun isSameTv(a: SavedTv, b: SavedTv): Boolean =
-        if (a.uniqueId.isNotBlank() && b.uniqueId.isNotBlank()) a.uniqueId == b.uniqueId
-        else a.brand == b.brand && a.ipAddress == b.ipAddress
+    // Forgets the TV, and its pairing key with it.
+    suspend fun delete(tv: SavedTv) = withContext(Dispatchers.IO) {
+        context.dataStore.edit { prefs ->
+            prefs[TVS] = toJson(fromJson(prefs[TVS]).filterNot { it.isSameTvAs(tv) })
+        }
+    }
 
     private fun toJson(tvs: List<SavedTv>): String {
         val array = JSONArray()
