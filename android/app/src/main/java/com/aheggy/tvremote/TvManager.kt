@@ -38,7 +38,7 @@ data class UiState(
     val tv: SavedTv? = null,              // the TV we use (or try to)
     val connection: Connection = Connection.Idle,
     val choosingTv: Boolean = false,      // show the "TVs on your Wi-Fi" list
-    val ipError: String? = null,          // for the "type the IP" step in the connection fixer (Phase 5)
+    val ipError: String? = null,          // shown under the IP box in the connection fixer
     val scanning: Boolean = false,        // looking for TVs on the Wi-Fi right now
     val foundTvs: List<FoundTv> = emptyList(),
     val scannedOnce: Boolean = false,     // so "No TVs found" shows only after a real search
@@ -110,7 +110,7 @@ class TvManager(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // The user typed an IP. Not on the setup screen any more; the connection fixer (Phase 5) will use it.
+    // The user typed an IP in the connection fixer (step 4).
     fun connectToIp(typed: String) {
         val ip = typed.trim()
         if (!isLocalIp(ip)) {
@@ -143,7 +143,11 @@ class TvManager(app: Application) : AndroidViewModel(app) {
     fun cancelChangeTv() = _state.update { it.copy(choosingTv = false, ipError = null) }
 
     // The connection fixer: step-by-step help when the TV can't be found.
-    fun openFixer() = _state.update { it.copy(fixerOpen = true) }
+    // Opening it also scans again, so step 2 shows what's on the Wi-Fi right now.
+    fun openFixer() {
+        _state.update { it.copy(fixerOpen = true, ipError = null) }
+        findTvs()
+    }
 
     fun closeFixer() = _state.update { it.copy(fixerOpen = false) }
 
@@ -170,7 +174,7 @@ class TvManager(app: Application) : AndroidViewModel(app) {
         connectJob?.cancel()
         driver?.disconnect()
         driver = null
-        _state.update { it.copy(tv = tv, connection = Connection.Connecting, choosingTv = false, ipError = null) }
+        _state.update { it.copy(tv = tv, connection = Connection.Connecting, choosingTv = false, ipError = null, fixerOpen = false) }  // back to the remote to show progress
 
         connectJob = viewModelScope.launch {
             val d = driverFor(tv.brand)

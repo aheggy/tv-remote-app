@@ -84,7 +84,13 @@ fun AppScreen(modifier: Modifier = Modifier, manager: TvManager = viewModel()) {
                 },
             )
         } else if (state.fixerOpen) {
-            FixerScreen(onClose = manager::closeFixer)
+            FixerScreen(
+                state = state,
+                onFindTvs = manager::findTvs,
+                onPickFound = manager::connectToFound,
+                onConnectIp = manager::connectToIp,
+                onClose = manager::closeFixer,
+            )
             return@Column                                  // no remote while the fixer is open
         } else {
             TvCard(
@@ -166,6 +172,7 @@ private fun TvCard(
                         Button(onClick = onRetry) { Text("Try again") }
                         OutlinedButton(onClick = onChangeTv) { Text("Change TV") }
                     }
+                    TextButton(onClick = onOpenFixer) { Text("Help me connect") }
                 }
             }
         }
@@ -209,9 +216,9 @@ private fun FoundTvList(
     }
 }
 
-// One TV in the found list.
+// One TV in the found list. Also used in the connection fixer (step 2).
 @Composable
-private fun FoundTvRow(tv: FoundTv, onClick: () -> Unit) {
+fun FoundTvRow(tv: FoundTv, onClick: () -> Unit) {
     OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth()) {
             // Top line: the TV's name

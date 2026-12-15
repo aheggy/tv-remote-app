@@ -14,6 +14,7 @@ Tick a box `[x]` when the step works on a real phone and TV, and commit.
   Code written and builds; not yet tested on the real LG TV, so its steps stay unticked until they work there.
 - 2026-12-14: `TvDriver.connect` returns the updated `SavedTv` (with the new pairing key); drivers have `disconnect()`.
 - 2026-12-15: Ahmed: no "type the IP" box on the setup screen, only the found-TVs list. Typing the IP stays as a step in the connection fixer (Phase 5) for networks that block the scan. `TvManager.connectToIp` is kept for it.
+- 2026-12-15: Ahmed: build each step fully and explain afterwards (no TODO parts for him to type). Still small steps, explain new terms, and pause for him to run it.
 
 ## Next session starts here
 0. (2026-12-15) SSDP scan + "TVs on your Wi-Fi" list are written and run on the phone (away from the TV).
@@ -21,6 +22,8 @@ Tick a box `[x]` when the step works on a real phone and TV, and commit.
    If it works, tick Phase 3 step 1. The "new IP" reconnect (Phase 2 last step) is also written (`findMovedTv`):
    to test it, connect once from the list (saves the unique ID), then change the TV's IP in the router or TV
    settings and reopen the app. It should reconnect with no prompt. If so, tick Phase 2 step 3.
+   Connection fixer first version is written (Phase 5 step 2): Wi-Fi/VPN check, scan results, LG tip, type the IP,
+   fixed-IP tip. Opens from "Can't find your TV?" and "Help me connect". Tick it once tried with the TV.
 1. Phase 1 works on the LG (2026-12-15), and reopening reconnects with no prompt. Works on Ahmed's Samsung Galaxy phone too.
    (Galaxy: Samsung's Auto Blocker must be off, or USB debugging is greyed out.)
    Next: detect the TV on Wi-Fi (Phase 3 SSDP), then the "TV got a new IP" reconnect (Phase 2, last step), which needs it.
