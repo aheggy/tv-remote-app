@@ -132,11 +132,24 @@ try {
 const savedKey = await readFile(KEY_FILE, "utf8").then((s) => s.trim()).catch(() => null);
 console.log(savedKey ? "Found a saved client key, reusing it." : "No saved key, the TV will ask.");
 
-const payload = { forcePairing: false, pairingType: "PROMPT", manifest: MANIFEST };
-if (savedKey) payload["client-key"] = savedKey;
-ws.send(JSON.stringify({ type: "register", id: "register_0", payload }));
+// The same manifest without "signed" and "signatures".
+// Since a 2026 firmware update, LG TVs block the old public test certificate,
+// but still accept an unsigned manifest (see LESSONS.md).
+const { signed, signatures, ...UNSIGNED_MANIFEST } = MANIFEST;
 
-const reg = await waitFor(ws, "register_0", 60).catch((e) => ({ type: "error", error: e.message }));
+// Say hello to the TV with one manifest; returns the TV's answer.
+async function register(id, manifest) {
+  const payload = { forcePairing: false, pairingType: "PROMPT", manifest };
+  if (savedKey) payload["client-key"] = savedKey;
+  ws.send(JSON.stringify({ type: "register", id, payload }));
+  return waitFor(ws, id, 60).catch((e) => ({ type: "error", error: e.message }));
+}
+
+let reg = await register("register_0", MANIFEST);
+if (reg.type !== "registered" && /blacklisted certificate/i.test(reg.error ?? "")) {
+  console.log("TV blocks the signed manifest. Trying again unsigned...");
+  reg = await register("register_1", UNSIGNED_MANIFEST);
+}
 if (reg.type !== "registered") {
   console.log("Pairing failed:", reg.error ?? JSON.stringify(reg));
   process.exit(1);
@@ -147,6 +160,11 @@ console.log("Paired! Client key saved to tools/.lg-client-key (not committed).")
 // --- 6. Send a command ------------------------------------------------------
 
 await sendRequest(ws, "ssap://audio/volumeUp");
+// The other things the app needs. Each should say "ok", not ERROR (an ERROR here means a missing permission).
+await sendRequest(ws, "ssap://audio/volumeDown");
+await sendRequest(ws, "ssap://system/getSystemInfo");          // the TV's model name
+await sendRequest(ws, "ssap://com.webos.service.networkinput/getPointerInputSocket"); // arrows, OK, back, home
+await sendRequest(ws, "ssap://media.controls/pause");
 
 // TODO(Ahmed): make the TV show a message in its corner (a "toast").
 // Use sendRequest with uri "ssap://system.notifications/createToast"

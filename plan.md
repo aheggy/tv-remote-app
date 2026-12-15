@@ -15,6 +15,7 @@ Tick a box `[x]` when the step works on a real phone and TV, and commit.
 - 2026-12-14: `TvDriver.connect` returns the updated `SavedTv` (with the new pairing key); drivers have `disconnect()`.
 
 ## Next session starts here
+0. Put the unsigned-manifest retry into `LgDriver.register()` (see `LESSONS.md`); Ahmed writes `unsignedManifest()`.
 1. Ahmed tests the first version on his phone and LG TV: pairing prompt, every button, reopen without a new prompt.
    Failures go in `LESSONS.md` (with Logcat lines from `tag:LgDriver` / `tag:TvManager`, IP hidden), then fix.
 2. Tick the Phase 1 and Phase 2 steps that work on the real TV.
@@ -32,8 +33,8 @@ Tick a box `[x]` when the step works on a real phone and TV, and commit.
 
 ## Phase 1: First real brand, typed IP
 Start with the brand Ahmed owns. If he owns none of the three, start with Google TV on a low-cost stick.
-- [ ] Prove the protocol from the laptop first (small script), so we know the TV answers.
-      Script ready: `node tools/lg-test.mjs`.
+- [x] Prove the protocol from the laptop first (small script), so we know the TV answers.
+      Script ready: `node tools/lg-test.mjs`. Works on Ahmed's LG (2026-12-15) with the unsigned-manifest retry.
 - [ ] Write that brand's driver (see the protocol table in `CLAUDE.md`).
 - [ ] Text box to type the TV's IP. Pair (Allow on TV, or code from the TV screen).
 - [ ] All remote buttons work. Clear message when the TV doesn't answer.
