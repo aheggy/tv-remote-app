@@ -15,6 +15,10 @@ interface TvDriver {
 
     // Close the connection (when switching TVs or closing the app).
     fun disconnect() {}
+
+    // The driver calls `listener` once if the connection drops by itself (TV off, Wi-Fi gone),
+    // so the app can reconnect without waiting for a key press. Not called after disconnect().
+    fun setDropListener(listener: (() -> Unit)?) {}
 }
 
 // The TV said no (for example the user pressed "Deny" on the TV).

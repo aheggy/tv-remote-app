@@ -24,6 +24,10 @@ Tick a box `[x]` when the step works on a real phone and TV, and commit.
    settings and reopen the app. It should reconnect with no prompt. If so, tick Phase 2 step 3.
    Connection fixer first version is written (Phase 5 step 2): Wi-Fi/VPN check, scan results, LG tip, type the IP,
    fixed-IP tip. Opens from "Can't find your TV?" and "Help me connect". Tick it once tried with the TV.
+   Also written, not yet tried on the TV: saved TVs list (switch, rename, delete; Phase 5 step 1) and
+   auto-reconnect (Phase 5 step 3: drop listener + 15 s ping in LgDriver, retries after 1/3/8 s, again when
+   Wi-Fi returns or the app reopens). Test: turn the TV off and on, Wi-Fi off and on, with the app open.
+   If the LG doesn't answer pings (reconnects every ~15 s in Logcat), remove pingInterval and note it in LESSONS.md.
 1. Phase 1 works on the LG (2026-12-15), and reopening reconnects with no prompt. Works on Ahmed's Samsung Galaxy phone too.
    (Galaxy: Samsung's Auto Blocker must be off, or USB debugging is greyed out.)
    Next: detect the TV on Wi-Fi (Phase 3 SSDP), then the "TV got a new IP" reconnect (Phase 2, last step), which needs it.

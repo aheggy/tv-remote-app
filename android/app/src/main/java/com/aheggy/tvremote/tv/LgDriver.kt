@@ -46,6 +46,13 @@ class LgDriver : TvDriver {
     // Set when the TV shows its "accept this app?" prompt.
     @Volatile private var promptShown = false
 
+    // Told when the connection drops by itself (see TvDriver.setDropListener).
+    @Volatile private var dropListener: (() -> Unit)? = null
+
+    override fun setDropListener(listener: (() -> Unit)?) {
+        dropListener = listener
+    }
+
     // LG has play and pause, but no single toggle, so we remember which one we sent last.
     private var playing = true
 
@@ -250,20 +257,25 @@ class LgDriver : TvDriver {
                         if (cont.isActive) cont.resumeWithException(t) else onDropped(webSocket)
                     }
 
+                    // The TV is closing the connection: agree to close, and treat it as a drop.
+                    override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                        webSocket.close(1000, null)
+                        onDropped(webSocket)
+                    }
+
                     override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = onDropped(webSocket)
                 })
                 cont.invokeOnCancellation { socket.cancel() }
             }
         } ?: throw IOException("Timed out opening $url")
 
-    // The TV went away (turned off, Wi-Fi dropped). The next key press will notice and reconnect.
+    // The TV went away (turned off, Wi-Fi dropped). Close both sockets and tell the app once.
+    // Sockets we closed ourselves are already null here, so disconnect() never reports a drop.
     private fun onDropped(socket: WebSocket) {
-        if (socket === main) {
-            Log.d(TAG, "Main socket closed")
-            main = null
-            failWaiting()
-        }
-        if (socket === pointer) pointer = null
+        if (socket !== main && socket !== pointer) return
+        Log.d(TAG, if (socket === main) "Main socket dropped" else "Pointer socket dropped")
+        closeSockets()
+        dropListener?.invoke()
     }
 
     private fun closeSockets() {
@@ -295,6 +307,9 @@ class LgDriver : TvDriver {
             .sslSocketFactory(ssl.socketFactory, acceptTvCertificate)
             .hostnameVerifier { host, _ -> host == ip && isLocalIp(host) }
             .connectTimeout(4, TimeUnit.SECONDS)
+            // A small "are you there?" every 15 s. If the TV stops answering (unplugged, Wi-Fi gone),
+            // the socket fails and onDropped runs, instead of waiting for the next key press.
+            .pingInterval(15, TimeUnit.SECONDS)
             .build()
     }
 }

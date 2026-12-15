@@ -90,6 +90,7 @@ interface TvDriver {
     suspend fun sendKey(key: RemoteKey)    // our own key names: UP, DOWN, LEFT, RIGHT, OK, BACK, HOME, VOLUME_UP...
     suspend fun sendText(text: String) {}  // optional, if the TV supports typing
     fun disconnect() {}
+    fun setDropListener(listener: (() -> Unit)?) {}  // driver calls it once if the connection drops by itself
 }
 ```
 

@@ -15,9 +15,12 @@ import com.aheggy.tvremote.tv.TvDriver
 import com.aheggy.tvremote.tv.TvRefusedException
 import com.aheggy.tvremote.tv.findMovedTv
 import com.aheggy.tvremote.tv.isSameTvAs
+import com.aheggy.tvremote.tv.WifiCheck
+import com.aheggy.tvremote.tv.wifiChecks
 import com.aheggy.tvremote.tv.isLocalIp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +28,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private const val TAG = "TvManager"
+
+// How long to wait before each automatic retry when the TV doesn't answer.
+private val RETRY_DELAYS_MS = listOf(1_000L, 3_000L, 8_000L)
 
 // Where we are with the TV.
 sealed interface Connection {
@@ -213,13 +219,57 @@ class TvManager(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // --- Auto-reconnect ---
+
+    // The connection dropped by itself (TV slept, Wi-Fi blinked): reconnect without waiting for a press.
+    private fun onDriverDropped(d: TvDriver) {
+        if (driver !== d) return                     // an old driver we already replaced
+        driver = null
+        val tv = _state.value.tv ?: return
+        Log.d(TAG, "Connection dropped, reconnecting")
+        connect(tv, retriesLeft = RETRY_DELAYS_MS.size, quiet = true)
+    }
+
+    // Try again if the last attempt failed. Called when Wi-Fi comes back and when the app is opened again.
+    private fun reconnectIfFailed() {
+        val s = _state.value
+        if (started && s.tv != null && s.connection is Connection.Failed) {
+            Log.d(TAG, "Trying the TV again")
+            connect(s.tv, retriesLeft = 1, quiet = true)
+        }
+    }
+
+    // MainActivity calls this each time the app comes back on screen.
+    fun onAppVisible() = reconnectIfFailed()
+
+    init {
+        // Watch the phone's network: when Wi-Fi comes back, reconnect to the TV.
+        viewModelScope.launch {
+            wifiChecks(app).collect { if (it == WifiCheck.ON_WIFI) reconnectIfFailed() }
+        }
+    }
+
     // Connects to a TV, saves it, and remembers it as the last used.
-    // If the TV doesn't answer, it scans once for the same TV at a new IP (rescanned = we already did).
-    private fun connect(tv: SavedTv, thenSend: RemoteKey? = null, rescanned: Boolean = false) {
+    // If the TV doesn't answer:
+    //  - it scans once for the same TV at a new IP (rescanned = we already did),
+    //  - then, if retriesLeft > 0, waits a little and tries again (a TV that's waking up needs a few seconds).
+    // quiet = an automatic reconnect: don't close the TV list or the fixer if the user has them open.
+    private fun connect(
+        tv: SavedTv,
+        thenSend: RemoteKey? = null,
+        rescanned: Boolean = false,
+        retriesLeft: Int = 0,
+        quiet: Boolean = false,
+    ) {
         connectJob?.cancel()
+        driver?.setDropListener(null)
         driver?.disconnect()
         driver = null
-        _state.update { it.copy(tv = tv, connection = Connection.Connecting, choosingTv = false, ipError = null, fixerOpen = false) }  // back to the remote to show progress
+        _state.update {
+            if (quiet) it.copy(tv = tv, connection = Connection.Connecting)
+            // back to the remote to show progress
+            else it.copy(tv = tv, connection = Connection.Connecting, choosingTv = false, ipError = null, fixerOpen = false)
+        }
 
         connectJob = viewModelScope.launch {
             val d = driverFor(tv.brand)
@@ -228,6 +278,8 @@ class TvManager(app: Application) : AndroidViewModel(app) {
                 store.save(connected)
                 refreshSaved()
                 driver = d
+                // The driver calls this from its own thread; launch hops back to the app's main thread.
+                d.setDropListener { viewModelScope.launch { onDriverDropped(d) } }
                 _state.update { it.copy(tv = connected, connection = Connection.Connected) }
                 thenSend?.let { runCatching { d.sendKey(it) } }
             } catch (e: CancellationException) {
@@ -241,7 +293,15 @@ class TvManager(app: Application) : AndroidViewModel(app) {
                 val moved = if (rescanned || tv.uniqueId.isBlank()) null else findMovedTv(tv, scanSafely())
                 if (moved != null) {
                     Log.d(TAG, "Found the TV at a new IP, reconnecting")
-                    connect(tv.copy(ipAddress = moved.ipAddress), thenSend, rescanned = true)
+                    connect(tv.copy(ipAddress = moved.ipAddress), thenSend, rescanned = true, retriesLeft, quiet)
+                    return@launch
+                }
+                if (retriesLeft > 0) {
+                    // 1 s, then 3 s, then 8 s: gives the TV or the Wi-Fi time to come back.
+                    val wait = RETRY_DELAYS_MS[RETRY_DELAYS_MS.size - retriesLeft]
+                    Log.d(TAG, "Trying again in ${wait / 1000} s")
+                    delay(wait)
+                    connect(tv, thenSend, rescanned = true, retriesLeft = retriesLeft - 1, quiet = quiet)
                     return@launch
                 }
                 fail(
@@ -261,6 +321,7 @@ class TvManager(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        driver?.setDropListener(null)
         driver?.disconnect()
     }
 }
