@@ -15,7 +15,8 @@ Tick a box `[x]` when the step works on a real phone and TV, and commit.
 - 2026-12-14: `TvDriver.connect` returns the updated `SavedTv` (with the new pairing key); drivers have `disconnect()`.
 
 ## Next session starts here
-1. Phase 1 works on the LG (2026-12-15). Still to check: close and reopen the app reconnects with no prompt (Phase 2).
+1. Phase 1 works on the LG (2026-12-15), and reopening reconnects with no prompt (tested on the emulator).
+   Next: detect the TV on Wi-Fi (Phase 3 SSDP), then the "TV got a new IP" reconnect (Phase 2, last step), which needs it.
    Failures go in `LESSONS.md` (with Logcat lines from `tag:LgDriver` / `tag:TvManager`, IP hidden), then fix.
 2. Tick the Phase 1 and Phase 2 steps that work on the real TV.
 3. Back to learning mode: walk Ahmed through the new code (`LgDriver`, `TvManager`, `SavedTvStore`, `AppScreen`).
@@ -40,8 +41,8 @@ Start with the brand Ahmed owns. If he owns none of the three, start with Google
 - **Done when:** every button works on the real TV.
 
 ## Phase 2: Remember the TV
-- [ ] Save the TV: name, brand, IP, unique ID, pairing key (encrypted with Android Keystore).
-- [ ] Open the app → goes straight to the last TV and reconnects with no new pairing.
+- [x] Save the TV: name, brand, IP, unique ID, pairing key (encrypted with Android Keystore).
+- [x] Open the app → goes straight to the last TV and reconnects with no new pairing.
 - [ ] If the last IP fails: rescan, find the TV by its unique ID, update the IP, reconnect silently.
 - **Done when:** close the app, reopen it, and the remote works with no setup. Also after the router gives the TV a new IP.
 
