@@ -15,6 +15,9 @@ Tick a box `[x]` when the step works on a real phone and TV, and commit.
 - 2026-12-14: `TvDriver.connect` returns the updated `SavedTv` (with the new pairing key); drivers have `disconnect()`.
 
 ## Next session starts here
+0. (2026-12-15) SSDP scan + "TVs on your Wi-Fi" list are written and run on the phone (away from the TV).
+   First: Ahmed tests at home: "Change TV" → the LG shows in the list → tap → remote works with no new pairing.
+   If it works, tick Phase 3 step 1. Then Phase 2 last step: if the last IP fails, rescan and match by unique ID.
 1. Phase 1 works on the LG (2026-12-15), and reopening reconnects with no prompt. Works on Ahmed's Samsung Galaxy phone too.
    (Galaxy: Samsung's Auto Blocker must be off, or USB debugging is greyed out.)
    Next: detect the TV on Wi-Fi (Phase 3 SSDP), then the "TV got a new IP" reconnect (Phase 2, last step), which needs it.
