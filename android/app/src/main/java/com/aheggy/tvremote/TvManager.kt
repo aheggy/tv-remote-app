@@ -13,6 +13,7 @@ import com.aheggy.tvremote.tv.SavedTv
 import com.aheggy.tvremote.tv.TvBrand
 import com.aheggy.tvremote.tv.TvDriver
 import com.aheggy.tvremote.tv.TvRefusedException
+import com.aheggy.tvremote.tv.findMovedTv
 import com.aheggy.tvremote.tv.isLocalIp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -74,16 +75,19 @@ class TvManager(app: Application) : AndroidViewModel(app) {
         if (scanJob?.isActive == true) return        // already scanning
         scanJob = viewModelScope.launch {
             _state.update { it.copy(scanning = true) }
-            val found = try {
-                scanner.scan()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.d(TAG, "Scan failed: ${e.message}")  // for example, Wi-Fi is off
-                emptyList()
-            }
+            val found = scanSafely()
             _state.update { it.copy(scanning = false, foundTvs = found, scannedOnce = true) }
         }
+    }
+
+    // Runs the scan; if it can't (for example, Wi-Fi is off), that just means no TVs found.
+    private suspend fun scanSafely(): List<FoundTv> = try {
+        scanner.scan()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.d(TAG, "Scan failed: ${e.message}")
+        emptyList()
     }
 
     // The user tapped a TV in the found list.
@@ -155,7 +159,8 @@ class TvManager(app: Application) : AndroidViewModel(app) {
     }
 
     // Connects to a TV, saves it, and remembers it as the last used.
-    private fun connect(tv: SavedTv, thenSend: RemoteKey? = null) {
+    // If the TV doesn't answer, it scans once for the same TV at a new IP (rescanned = we already did).
+    private fun connect(tv: SavedTv, thenSend: RemoteKey? = null, rescanned: Boolean = false) {
         connectJob?.cancel()
         driver?.disconnect()
         driver = null
@@ -176,6 +181,13 @@ class TvManager(app: Application) : AndroidViewModel(app) {
                 fail(e.message ?: "The TV said no.")
             } catch (e: Exception) {
                 Log.d(TAG, "Connect failed: ${e.message}")
+                // Maybe the router gave the TV a new IP. Look for it by its unique ID, without asking the user.
+                val moved = if (rescanned || tv.uniqueId.isBlank()) null else findMovedTv(tv, scanSafely())
+                if (moved != null) {
+                    Log.d(TAG, "Found the TV at a new IP, reconnecting")
+                    connect(tv.copy(ipAddress = moved.ipAddress), thenSend, rescanned = true)
+                    return@launch
+                }
                 fail(
                     "Couldn't reach the TV at ${tv.ipAddress}. Check that the TV is on, " +
                         "on the same Wi-Fi as this phone, and that \"LG Connect Apps\" is on in the TV's settings."
