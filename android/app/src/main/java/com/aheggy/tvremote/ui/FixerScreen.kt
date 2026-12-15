@@ -10,7 +10,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import com.aheggy.tvremote.tv.WifiCheck
+import com.aheggy.tvremote.tv.wifiChecks
 import androidx.compose.ui.unit.dp
 
 // The connection fixer: checks, in order, why the TV can't be found (see CLAUDE.md).
@@ -23,10 +29,21 @@ fun FixerScreen(onClose: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Let's find your TV", style = MaterialTheme.typography.headlineSmall)
 
+        // Listens to the phone's network while the fixer is open, and redraws when it changes.
+        val context = LocalContext.current
+        val wifi by remember { wifiChecks(context) }.collectAsState(initial = null)
         FixerStep(
             number = 1,
             title = "Is this phone on Wi-Fi?",
-            body = "The TV can only be found over Wi-Fi, not mobile data. Guest networks and VPNs can hide the TV too.",
+            body = when (wifi) {
+                WifiCheck.ON_WIFI -> "✅ Yes, this phone is on Wi-Fi. If it's a guest network, switch to your main Wi-Fi: " +
+                    "guest networks often hide TVs."
+                WifiCheck.VPN_ON -> "❌ A VPN is on. It sends this phone's traffic away from your home network, " +
+                    "so the TV can't be found. Turn the VPN off while you use the remote."
+                WifiCheck.NOT_ON_WIFI -> "❌ This phone isn't on Wi-Fi. Turn on Wi-Fi and join the same network as your TV. " +
+                    "Mobile data can't reach the TV."
+                null -> "Checking…"
+            },
         )
         FixerStep(
             number = 2,
