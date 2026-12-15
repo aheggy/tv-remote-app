@@ -42,6 +42,7 @@ data class UiState(
     val scanning: Boolean = false,        // looking for TVs on the Wi-Fi right now
     val foundTvs: List<FoundTv> = emptyList(),
     val scannedOnce: Boolean = false,     // so "No TVs found" shows only after a real search
+    val fixerOpen: Boolean = false,       // show the connection fixer instead of the remote
 )
 
 // The TV manager: the screen calls this, and this hands each press to the right brand's driver.
@@ -140,6 +141,11 @@ class TvManager(app: Application) : AndroidViewModel(app) {
     }
 
     fun cancelChangeTv() = _state.update { it.copy(choosingTv = false, ipError = null) }
+
+    // The connection fixer: step-by-step help when the TV can't be found.
+    fun openFixer() = _state.update { it.copy(fixerOpen = true) }
+
+    fun closeFixer() = _state.update { it.copy(fixerOpen = false) }
 
     // A remote button was pressed.
     fun press(key: RemoteKey) {

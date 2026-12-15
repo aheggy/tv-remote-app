@@ -83,11 +83,15 @@ fun AppScreen(modifier: Modifier = Modifier, manager: TvManager = viewModel()) {
                     context.startActivity(intent)
                 },
             )
+        } else if (state.fixerOpen) {
+            FixerScreen(onClose = manager::closeFixer)
+            return@Column                                  // no remote while the fixer is open
         } else {
             TvCard(
                 state = state,
                 onFindTvs = manager::findTvs,
                 onPickFound = manager::connectToFound,
+                onOpenFixer = manager::openFixer,
                 onRetry = manager::retry,
                 onChangeTv = manager::changeTv,
                 onCancel = manager::cancelChangeTv,
@@ -118,6 +122,7 @@ private fun TvCard(
     state: UiState,
     onFindTvs: () -> Unit,
     onPickFound: (FoundTv) -> Unit,
+    onOpenFixer: () -> Unit,
     onRetry: () -> Unit,
     onChangeTv: () -> Unit,
     onCancel: () -> Unit,
@@ -130,6 +135,7 @@ private fun TvCard(
                     state = state,
                     onFindTvs = onFindTvs,
                     onPick = onPickFound,
+                    onOpenFixer = onOpenFixer,
                     onCancel = if (tv != null) onCancel else null,  // only when there's a TV to go back to
                 )
                 return@Column
@@ -168,7 +174,13 @@ private fun TvCard(
 
 // TVs the Wi-Fi scan found. Tap one to connect.
 @Composable
-private fun FoundTvList(state: UiState, onFindTvs: () -> Unit, onPick: (FoundTv) -> Unit, onCancel: (() -> Unit)?) {
+private fun FoundTvList(
+    state: UiState,
+    onFindTvs: () -> Unit,
+    onPick: (FoundTv) -> Unit,
+    onOpenFixer: () -> Unit,
+    onCancel: (() -> Unit)?,
+) {
     Text("TVs on your Wi-Fi", style = MaterialTheme.typography.titleMedium)
     when {
         state.scanning -> Row(
@@ -178,11 +190,15 @@ private fun FoundTvList(state: UiState, onFindTvs: () -> Unit, onPick: (FoundTv)
             CircularProgressIndicator(Modifier.size(24.dp))
             Text("Looking for TVs…")
         }
-        state.foundTvs.isEmpty() && state.scannedOnce -> Text(
-            "No TVs found. Check that the TV is on and on the same Wi-Fi as this phone. " +
-                "On LG, turn on \"LG Connect Apps\" in the TV's settings.",
-            style = MaterialTheme.typography.bodySmall
-        )
+        state.foundTvs.isEmpty() && state.scannedOnce -> {
+            Text(
+                "No TVs found. Check that the TV is on and on the same Wi-Fi as this phone. " +
+                    "On LG, turn on \"LG Connect Apps\" in the TV's settings.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            // Shown only when the scan found nothing: opens the step-by-step help.
+            Button(onClick = onOpenFixer) { Text("Can't find your TV?") }
+        }
         else -> state.foundTvs.forEach { found ->
             FoundTvRow(tv = found, onClick = { onPick(found) })
         }
