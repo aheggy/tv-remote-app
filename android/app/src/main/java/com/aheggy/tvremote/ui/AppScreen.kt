@@ -109,7 +109,11 @@ fun AppScreen(modifier: Modifier = Modifier, manager: TvManager = viewModel()) {
                 onCancel = manager::cancelChangeTv,
             )
         }
-        RemoteScreen(onPress = manager::press, enabled = state.connection == Connection.Connected)
+        RemoteScreen(
+            onPress = manager::press,
+            enabled = state.connection == Connection.Connected,
+            onType = manager::typeText,
+        )
     }
 }
 

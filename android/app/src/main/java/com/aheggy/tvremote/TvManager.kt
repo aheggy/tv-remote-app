@@ -202,6 +202,21 @@ class TvManager(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // Text from the "Type" window: the TV puts it in the text box that's open on screen.
+    fun typeText(text: String) {
+        val d = driver ?: return
+        if (_state.value.connection != Connection.Connected || text.isEmpty()) return
+        viewModelScope.launch {
+            try {
+                d.sendText(text)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.d(TAG, "Typing failed: ${e.message}")   // for example, no text box open on the TV
+            }
+        }
+    }
+
     // A remote button was pressed.
     fun press(key: RemoteKey) {
         val d = driver ?: return
