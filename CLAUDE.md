@@ -49,7 +49,7 @@ full of ads, charge every week, or can't find the TV.
 **In (version 1):**
 - Brands: **Samsung (Tizen), LG (webOS), Google TV / Android TV** (Google TV also covers TCL, Sony,
   Hisense, Philips and others that run it).
-- Find TVs on the Wi-Fi automatically, with "type the IP address" as a backup.
+- Find TVs on the Wi-Fi automatically. Typing the IP address is only offered inside the connection fixer, not on the setup screen (Ahmed, 2026-12-15).
 - Pair once, then remember the TV (see the rule below).
 - Remote: power, volume, mute, arrows, OK, back, home, play/pause, typing text where the TV supports it.
 - Connection fixer: step-by-step help when the TV isn't found or won't connect.
@@ -123,7 +123,7 @@ Checks, in this order, with plain words on screen:
 - Samsung and LG need a real TV of that brand. Only add a brand Ahmed can test.
 - Before app code for a brand, prove the protocol from the laptop first (a small script or `curl`).
 - iPhone needs `NSLocalNetworkUsageDescription`, and `NSBonjourServices` for mDNS. SSDP multicast on iPhone may need
-  Apple's multicast entitlement; until then iPhone users can type the IP.
+  Apple's multicast entitlement; until then iPhone users type the IP in the connection fixer.
 - Some Android phones need the `CHANGE_WIFI_MULTICAST_STATE` permission for SSDP replies.
 - Android 17 (target SDK 37) blocks the home network unless the app declares `ACCESS_LOCAL_NETWORK` and the user
   allows it ("Nearby devices"). Without it, connections to the TV just time out. SSDP and mDNS need it too.

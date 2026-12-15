@@ -37,8 +37,8 @@ sealed interface Connection {
 data class UiState(
     val tv: SavedTv? = null,              // the TV we use (or try to)
     val connection: Connection = Connection.Idle,
-    val typingIp: Boolean = false,        // show the "type the IP" box
-    val ipError: String? = null,
+    val choosingTv: Boolean = false,      // show the "TVs on your Wi-Fi" list
+    val ipError: String? = null,          // for the "type the IP" step in the connection fixer (Phase 5)
     val scanning: Boolean = false,        // looking for TVs on the Wi-Fi right now
     val foundTvs: List<FoundTv> = emptyList(),
     val scannedOnce: Boolean = false,     // so "No TVs found" shows only after a real search
@@ -64,7 +64,7 @@ class TvManager(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val last = store.lastUsed()
             if (last == null) {
-                _state.update { it.copy(typingIp = true) }
+                _state.update { it.copy(choosingTv = true) }
                 findTvs()                            // first launch: look for TVs straight away
             } else connect(last)
         }
@@ -109,7 +109,7 @@ class TvManager(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // The user typed an IP and pressed Connect.
+    // The user typed an IP. Not on the setup screen any more; the connection fixer (Phase 5) will use it.
     fun connectToIp(typed: String) {
         val ip = typed.trim()
         if (!isLocalIp(ip)) {
@@ -135,11 +135,11 @@ class TvManager(app: Application) : AndroidViewModel(app) {
     }
 
     fun changeTv() {
-        _state.update { it.copy(typingIp = true, ipError = null) }
+        _state.update { it.copy(choosingTv = true, ipError = null) }
         findTvs()
     }
 
-    fun cancelChangeTv() = _state.update { it.copy(typingIp = false, ipError = null) }
+    fun cancelChangeTv() = _state.update { it.copy(choosingTv = false, ipError = null) }
 
     // A remote button was pressed.
     fun press(key: RemoteKey) {
@@ -164,7 +164,7 @@ class TvManager(app: Application) : AndroidViewModel(app) {
         connectJob?.cancel()
         driver?.disconnect()
         driver = null
-        _state.update { it.copy(tv = tv, connection = Connection.Connecting, typingIp = false, ipError = null) }
+        _state.update { it.copy(tv = tv, connection = Connection.Connecting, choosingTv = false, ipError = null) }
 
         connectJob = viewModelScope.launch {
             val d = driverFor(tv.brand)

@@ -13,6 +13,7 @@ Tick a box `[x]` when the step works on a real phone and TV, and commit.
 - 2026-12-14: Ahmed asked Claude to build the first version (Phase 1 + saving the TV) without learning-mode pauses.
   Code written and builds; not yet tested on the real LG TV, so its steps stay unticked until they work there.
 - 2026-12-14: `TvDriver.connect` returns the updated `SavedTv` (with the new pairing key); drivers have `disconnect()`.
+- 2026-12-15: Ahmed: no "type the IP" box on the setup screen, only the found-TVs list. Typing the IP stays as a step in the connection fixer (Phase 5) for networks that block the scan. `TvManager.connectToIp` is kept for it.
 
 ## Next session starts here
 0. (2026-12-15) SSDP scan + "TVs on your Wi-Fi" list are written and run on the phone (away from the TV).
@@ -59,7 +60,7 @@ Start with the brand Ahmed owns. If he owns none of the three, start with Google
 ## Phase 3: Find TVs on Wi-Fi
 - [ ] SSDP search for Samsung and LG (with `MulticastLock` and `CHANGE_WIFI_MULTICAST_STATE`).
 - [ ] mDNS search for Google TV with `NsdManager` (`_androidtvremote2._tcp`).
-- [ ] List of found TVs with their names; tap to pair and save. Keep "type the IP" as a backup.
+- [ ] List of found TVs with their names; tap to pair and save. (Typing the IP is not on this screen; it lives in the connection fixer, Phase 5.)
 - **Done when:** the TV shows up in the list within a few seconds.
 
 ## Phase 4: The other two brands
