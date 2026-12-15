@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.HorizontalDivider
+import com.aheggy.tvremote.tv.FoundTv
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -44,6 +47,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aheggy.tvremote.Connection
 import com.aheggy.tvremote.TvManager
+import com.aheggy.tvremote.tv.TvBrand
 import com.aheggy.tvremote.UiState
 
 // Android 17 (API 37) asks the user before an app may reach devices on the home network.
@@ -90,6 +94,8 @@ fun AppScreen(modifier: Modifier = Modifier, manager: TvManager = viewModel()) {
             TvCard(
                 state = state,
                 onConnect = manager::connectToIp,
+                onFindTvs = manager::findTvs,
+                onPickFound = manager::connectToFound,
                 onRetry = manager::retry,
                 onChangeTv = manager::changeTv,
                 onCancel = manager::cancelChangeTv,
@@ -119,6 +125,8 @@ private fun PermissionCard(onAllow: () -> Unit, onOpenSettings: () -> Unit) {
 private fun TvCard(
     state: UiState,
     onConnect: (String) -> Unit,
+    onFindTvs: () -> Unit,
+    onPickFound: (FoundTv) -> Unit,
     onRetry: () -> Unit,
     onChangeTv: () -> Unit,
     onCancel: () -> Unit,
@@ -127,6 +135,8 @@ private fun TvCard(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val tv = state.tv
             if (tv == null || state.typingIp) {
+                FoundTvList(state = state, onFindTvs = onFindTvs, onPick = onPickFound)
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 IpEntry(
                     error = state.ipError,
                     onConnect = onConnect,
@@ -166,15 +176,57 @@ private fun TvCard(
     }
 }
 
+// TVs the Wi-Fi scan found. Tap one to connect.
+@Composable
+private fun FoundTvList(state: UiState, onFindTvs: () -> Unit, onPick: (FoundTv) -> Unit) {
+    Text("TVs on your Wi-Fi", style = MaterialTheme.typography.titleMedium)
+    when {
+        state.scanning -> Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CircularProgressIndicator(Modifier.size(24.dp))
+            Text("Looking for TVs…")
+        }
+        state.foundTvs.isEmpty() && state.scannedOnce -> Text(
+            "No TVs found. Check that the TV is on and on the same Wi-Fi as this phone. " +
+                "On LG, turn on \"LG Connect Apps\" in the TV's settings.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        else -> state.foundTvs.forEach { found ->
+            FoundTvRow(tv = found, onClick = { onPick(found) })
+        }
+    }
+    if (!state.scanning) {
+        TextButton(onClick = onFindTvs) { Text("Search again") }
+    }
+}
+
+// One TV in the found list.
+@Composable
+private fun FoundTvRow(tv: FoundTv, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth()) {
+            // Top line: the TV's name
+            Text(
+                if (tv.brand == TvBrand.LG) "LG TV" else "TV",
+                style = MaterialTheme.typography.titleSmall
+            )
+            // Bottom line: the IP, smaller
+            Text(tv.ipAddress, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
 // The box to type the TV's IP address.
 @Composable
 private fun IpEntry(error: String?, onConnect: (String) -> Unit, onCancel: (() -> Unit)?) {
     // rememberSaveable: keeps what was typed even if the phone is rotated.
     var ip by rememberSaveable { mutableStateOf("") }
 
-    Text("Connect to your LG TV", style = MaterialTheme.typography.titleMedium)
+    Text("Or type the TV's IP address", style = MaterialTheme.typography.titleSmall)
     Text(
-        "Find the TV's IP address on the TV: Settings → Network → Wi-Fi (or Wired) → Advanced settings.",
+        "Find it on the TV: Settings → Network → Wi-Fi (or Wired) → Advanced settings.",
         style = MaterialTheme.typography.bodySmall
     )
     OutlinedTextField(

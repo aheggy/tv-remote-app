@@ -5,7 +5,9 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.aheggy.tvremote.data.SavedTvStore
+import com.aheggy.tvremote.tv.FoundTv
 import com.aheggy.tvremote.tv.LgDriver
+import com.aheggy.tvremote.tv.SsdpScanner
 import com.aheggy.tvremote.tv.RemoteKey
 import com.aheggy.tvremote.tv.SavedTv
 import com.aheggy.tvremote.tv.TvBrand
@@ -36,14 +38,19 @@ data class UiState(
     val connection: Connection = Connection.Idle,
     val typingIp: Boolean = false,        // show the "type the IP" box
     val ipError: String? = null,
+    val scanning: Boolean = false,        // looking for TVs on the Wi-Fi right now
+    val foundTvs: List<FoundTv> = emptyList(),
+    val scannedOnce: Boolean = false,     // so "No TVs found" shows only after a real search
 )
 
 // The TV manager: the screen calls this, and this hands each press to the right brand's driver.
 // It's a ViewModel, so it survives screen rotation and keeps the connection open.
 class TvManager(app: Application) : AndroidViewModel(app) {
     private val store = SavedTvStore(app)
+    private val scanner = SsdpScanner(app)
     private var driver: TvDriver? = null
     private var connectJob: Job? = null
+    private var scanJob: Job? = null
     private var started = false
 
     private val _state = MutableStateFlow(UiState())
@@ -55,8 +62,46 @@ class TvManager(app: Application) : AndroidViewModel(app) {
         started = true
         viewModelScope.launch {
             val last = store.lastUsed()
-            if (last == null) _state.update { it.copy(typingIp = true) }
-            else connect(last)
+            if (last == null) {
+                _state.update { it.copy(typingIp = true) }
+                findTvs()                            // first launch: look for TVs straight away
+            } else connect(last)
+        }
+    }
+
+    // Look for TVs on the Wi-Fi. The screen shows the list as soon as the scan ends.
+    fun findTvs() {
+        if (scanJob?.isActive == true) return        // already scanning
+        scanJob = viewModelScope.launch {
+            _state.update { it.copy(scanning = true) }
+            val found = try {
+                scanner.scan()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.d(TAG, "Scan failed: ${e.message}")  // for example, Wi-Fi is off
+                emptyList()
+            }
+            _state.update { it.copy(scanning = false, foundTvs = found, scannedOnce = true) }
+        }
+    }
+
+    // The user tapped a TV in the found list.
+    fun connectToFound(found: FoundTv) {
+        viewModelScope.launch {
+            // Paired before? Reuse the saved TV, so we keep its pairing key and don't ask the TV again.
+            // Older saves have no unique ID yet, so also try the IP.
+            val saved = store.findByUniqueId(found.uniqueId)
+                ?: store.findByIp(found.ipAddress)?.takeIf { it.brand == found.brand }
+            val tv = (saved ?: SavedTv(
+                name = "",
+                ipAddress = found.ipAddress,
+                uniqueId = found.uniqueId,
+                pairingKey = null,
+                lastUsedAt = System.currentTimeMillis(),
+                brand = found.brand,
+            )).copy(ipAddress = found.ipAddress, uniqueId = found.uniqueId)  // keep the newest IP and the ID
+            connect(tv)
         }
     }
 
@@ -85,7 +130,10 @@ class TvManager(app: Application) : AndroidViewModel(app) {
         _state.value.tv?.let { connect(it) }
     }
 
-    fun changeTv() = _state.update { it.copy(typingIp = true, ipError = null) }
+    fun changeTv() {
+        _state.update { it.copy(typingIp = true, ipError = null) }
+        findTvs()
+    }
 
     fun cancelChangeTv() = _state.update { it.copy(typingIp = false, ipError = null) }
 

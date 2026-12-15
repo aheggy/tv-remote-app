@@ -29,6 +29,10 @@ class SavedTvStore(private val context: Context) {
 
     suspend fun findByIp(ip: String): SavedTv? = all().firstOrNull { it.ipAddress == ip }
 
+    // The unique ID stays the same when the IP changes, so this finds a TV even after it moved.
+    suspend fun findByUniqueId(id: String): SavedTv? =
+        if (id.isBlank()) null else all().firstOrNull { it.uniqueId == id }
+
     // Adds the TV, or replaces the saved copy of the same TV.
     suspend fun save(tv: SavedTv) = withContext(Dispatchers.IO) {
         context.dataStore.edit { prefs ->
