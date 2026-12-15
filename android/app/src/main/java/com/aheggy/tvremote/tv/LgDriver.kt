@@ -126,25 +126,45 @@ class LgDriver : TvDriver {
     // without one it shows a prompt and we wait up to a minute for the user.
     // Returns the client key to save.
     private suspend fun register(savedKey: String?): String {
-        promptShown = false
-        val payload = JSONObject()
-            .put("forcePairing", false)
-            .put("pairingType", "PROMPT")
-            .put("manifest", JSONObject(LG_MANIFEST_JSON))
-        if (savedKey != null) payload.put("client-key", savedKey)
+        var answer = registerWith(JSONObject(LG_MANIFEST_JSON), savedKey)
 
-        val id = "register_${nextId.getAndIncrement()}"
-        val message = JSONObject().put("type", "register").put("id", id).put("payload", payload)
-        // A TV that knows us answers in a moment. If it shows the prompt instead, give the user a minute.
-        val answer = exchange(id, message, timeoutMs = 10_000, extraWaitMs = { if (promptShown) 50_000 else 0 })
-            ?: throw if (promptShown) TvRefusedException("Nobody pressed Accept on the TV in time.")
-                     else IOException("The TV didn't answer")
+        // Since a 2026 firmware update, LG TVs block the signed manifest (see LESSONS.md),
+        // even with a saved key. They still accept the same manifest without its signature.
+        if (answer.optString("error").contains("blacklisted certificate", ignoreCase = true)) {
+            Log.d(TAG, "TV blocks the signed manifest, trying unsigned")
+            answer = registerWith(unsignedManifest(), savedKey)
+        }
 
         if (answer.optString("type") != "registered") {
             // Usually the user pressed Deny / No on the TV.
             throw TvRefusedException("The TV said no: ${answer.optString("error", "pairing refused")}")
         }
         return answer.getJSONObject("payload").getString("client-key")
+    }
+
+    // Sends one "register" message with this manifest and returns the TV's final answer.
+    private suspend fun registerWith(manifest: JSONObject, savedKey: String?): JSONObject {
+        promptShown = false
+        val payload = JSONObject()
+            .put("forcePairing", false)
+            .put("pairingType", "PROMPT")
+            .put("manifest", manifest)
+        if (savedKey != null) payload.put("client-key", savedKey)
+
+        val id = "register_${nextId.getAndIncrement()}"
+        val message = JSONObject().put("type", "register").put("id", id).put("payload", payload)
+        // A TV that knows us answers in a moment. If it shows the prompt instead, give the user a minute.
+        return exchange(id, message, timeoutMs = 10_000, extraWaitMs = { if (promptShown) 50_000 else 0 })
+            ?: throw if (promptShown) TvRefusedException("Nobody pressed Accept on the TV in time.")
+                     else IOException("The TV didn't answer")
+    }
+
+    // The LG manifest without its "signed" and "signatures" parts.
+    private fun unsignedManifest(): JSONObject {
+        val manifest = JSONObject(LG_MANIFEST_JSON) // a fresh copy we can change
+        manifest.remove("signed")       // the part LG signed with its old test certificate
+        manifest.remove("signatures")   // the signature the TV now blocks
+        return manifest
     }
 
     // Asks the main socket where the pointer socket is, then opens it.
