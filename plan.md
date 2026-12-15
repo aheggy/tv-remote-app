@@ -18,6 +18,10 @@ Tick a box `[x]` when the step works on a real phone and TV, and commit.
 1. Phase 1 works on the LG (2026-12-15), and reopening reconnects with no prompt. Works on Ahmed's Samsung Galaxy phone too.
    (Galaxy: Samsung's Auto Blocker must be off, or USB debugging is greyed out.)
    Next: detect the TV on Wi-Fi (Phase 3 SSDP), then the "TV got a new IP" reconnect (Phase 2, last step), which needs it.
+   Resume at Phase 3 step 1 in learning mode: Ahmed adds the `CHANGE_WIFI_MULTICAST_STATE` permission line to
+   `AndroidManifest.xml` himself (already explained to him), Claude reviews it. Then `SsdpScanner.kt`, where Ahmed
+   writes the function that reads one SSDP reply (IP + unique ID). The LG replies to
+   `ST: urn:lge-com:service:webos-second-screen:1` (checked from the Mac, 2026-12-14).
    Failures go in `LESSONS.md` (with Logcat lines from `tag:LgDriver` / `tag:TvManager`, IP hidden), then fix.
 2. Tick the Phase 1 and Phase 2 steps that work on the real TV.
 3. Back to learning mode: walk Ahmed through the new code (`LgDriver`, `TvManager`, `SavedTvStore`, `AppScreen`).
