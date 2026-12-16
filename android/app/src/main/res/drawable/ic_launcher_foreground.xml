@@ -1,30 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App icon, front layer: the remote's D-pad. Four white arrow pieces (ring 16 to 26 from the
+     center, 4 apart on the diagonals), small dark arrows on them, and a red OK dot.
+     Everything stays inside the 66-wide safe circle in the middle, so no phone cuts it off. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:pathData="M31,63.928c0,0 6.4,-11 12.1,-13.1c7.2,-2.6 26,-1.4 26,-1.4l38.1,38.1L107,108.928l-32,-1L31,63.928z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:endX="85.84757"
-                android:endY="92.4963"
-                android:startX="42.9492"
-                android:startY="49.59793"
-                android:type="linear">
-                <item
-                    android:color="#44000000"
-                    android:offset="0.0" />
-                <item
-                    android:color="#00000000"
-                    android:offset="1.0" />
-            </gradient>
-        </aapt:attr>
-    </path>
-    <path
-        android:fillColor="#FFFFFF"
-        android:fillType="nonZero"
-        android:pathData="M65.3,45.828l3.8,-6.6c0.2,-0.4 0.1,-0.9 -0.3,-1.1c-0.4,-0.2 -0.9,-0.1 -1.1,0.3l-3.9,6.7c-6.3,-2.8 -13.4,-2.8 -19.7,0l-3.9,-6.7c-0.2,-0.4 -0.7,-0.5 -1.1,-0.3C38.8,38.328 38.7,38.828 38.9,39.228l3.8,6.6C36.2,49.428 31.7,56.028 31,63.928h46C76.3,56.028 71.8,49.428 65.3,45.828zM43.4,57.328c-0.8,0 -1.5,-0.5 -1.8,-1.2c-0.3,-0.7 -0.1,-1.5 0.4,-2.1c0.5,-0.5 1.4,-0.7 2.1,-0.4c0.7,0.3 1.2,1 1.2,1.8C45.3,56.528 44.5,57.328 43.4,57.328L43.4,57.328zM64.6,57.328c-0.8,0 -1.5,-0.5 -1.8,-1.2s-0.1,-1.5 0.4,-2.1c0.5,-0.5 1.4,-0.7 2.1,-0.4c0.7,0.3 1.2,1 1.2,1.8C66.5,56.528 65.6,57.328 64.6,57.328L64.6,57.328z"
-        android:strokeWidth="1"
-        android:strokeColor="#00000000" />
+    <!-- Up, right, down, left pieces -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M37.084,34.255A26,26 0,0 1,70.916 34.255L63.811,41.361A16,16 0,0 0,44.189 41.361Z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M73.745,37.084A26,26 0,0 1,73.745 70.916L66.639,63.811A16,16 0,0 0,66.639 44.189Z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M70.916,73.745A26,26 0,0 1,37.084 73.745L44.189,66.639A16,16 0,0 0,63.811 66.639Z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M34.255,70.916A26,26 0,0 1,34.255 37.084L41.361,44.189A16,16 0,0 0,41.361 63.811Z" />
+    <!-- Small dark arrows on the pieces -->
+    <path android:fillColor="#00000000" android:strokeColor="#FF2B2B30" android:strokeWidth="2"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M50.5,34.75L54,31.25L57.5,34.75M73.25,50.5L76.75,54L73.25,57.5M57.5,73.25L54,76.75L50.5,73.25M34.75,57.5L31.25,54L34.75,50.5" />
+    <!-- OK dot, in the Power red -->
+    <path android:fillColor="#FFE53935"
+        android:pathData="M54,54m-9,0a9,9 0,1 1,18 0a9,9 0,1 1,-18 0" />
 </vector>

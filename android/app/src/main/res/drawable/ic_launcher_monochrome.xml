@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App icon for "themed icons" (Android 13+): the phone paints this in its own single color,
+     so only the shape counts. Same D-pad as the front layer, without the small arrows. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M37.084,34.255A26,26 0,0 1,70.916 34.255L63.811,41.361A16,16 0,0 0,44.189 41.361Z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M73.745,37.084A26,26 0,0 1,73.745 70.916L66.639,63.811A16,16 0,0 0,66.639 44.189Z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M70.916,73.745A26,26 0,0 1,37.084 73.745L44.189,66.639A16,16 0,0 0,63.811 66.639Z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M34.255,70.916A26,26 0,0 1,34.255 37.084L41.361,44.189A16,16 0,0 0,41.361 63.811Z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M54,54m-9,0a9,9 0,1 1,18 0a9,9 0,1 1,-18 0" />
+</vector>

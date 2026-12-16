@@ -104,6 +104,8 @@ Start with the brand Ahmed owns. If he owns none of the three, start with Google
 
 ## Phase 6: Google Play launch
 - [ ] App icon, name (brand names only to say which TVs work, no logos).
+      Icon done 2026-12-16: D-pad on dark gray, red OK dot (adaptive + themed layers in res/drawable,
+      store PNG android/store/play-icon-512.png from tools/make-play-icon.ps1). App name still "TV Remote": decide before launch.
 - [ ] Short privacy policy: the app only talks to TVs on the home network, nothing leaves the phone.
 - [ ] Signed release build (AAB). Google Play Console account (one-time fee; check the current price, Ahmed pays).
 - [ ] Internal testing → closed testing (Google's tester rules for new accounts) → public release.
