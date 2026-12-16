@@ -9,6 +9,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,12 +40,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import androidx.core.content.ContextCompat
 import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aheggy.tvremote.Connection
 import com.aheggy.tvremote.TvManager
 import com.aheggy.tvremote.UiState
+
+// Space around the screen's edge.
+private val SCREEN_PADDING = 16.dp
+
+// The remote never gets shorter than this; on smaller screens the page scrolls instead.
+// (Fixed rows ≈ 360 dp + at least 170 dp each for the D-pad row and the CH/VOL row.)
+private val REMOTE_MIN_HEIGHT = 700.dp
 
 // Android 17 (API 37) asks the user before an app may reach devices on the home network.
 private const val LOCAL_NETWORK_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
@@ -72,51 +81,58 @@ fun AppScreen(modifier: Modifier = Modifier, manager: TvManager = viewModel()) {
         if (hasPermission) manager.start()
     }
 
-    Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(24.dp)
-    ) {
-        if (!hasPermission) {
-            PermissionCard(
-                onAllow = { askPermission.launch(LOCAL_NETWORK_PERMISSION) },
-                onOpenSettings = {
-                    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
-                    // After allowing it there, tapping "Allow" here picks it up.
-                    context.startActivity(intent)
-                },
-            )
-        } else if (state.fixerOpen) {
-            FixerScreen(
-                state = state,
-                onFindTvs = manager::findTvs,
-                onPickFound = manager::connectToFound,
-                onConnectIp = manager::connectToIp,
-                onClose = manager::closeFixer,
-            )
-            return@Column                                  // no remote while the fixer is open
-        } else if (state.tv == null || state.choosingTv || state.connection != Connection.Connected) {
-            // Once connected, the remote's top row shows the TV name and status, so the card hides.
-            TvCard(
-                state = state,
-                onFindTvs = manager::findTvs,
-                onPickFound = manager::connectToFound,
-                onPickSaved = manager::switchTo,
-                onRenameTv = manager::renameTv,
-                onDeleteTv = manager::deleteTv,
-                onOpenFixer = manager::openFixer,
-                onRetry = manager::retry,
-                onChangeTv = manager::changeTv,
-                onCancel = manager::cancelChangeTv,
+    // BoxWithConstraints: a Box that tells its content how much room it has (maxWidth, maxHeight).
+    // We use it to make the remote exactly one screen tall.
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val remoteHeight = max(maxHeight - SCREEN_PADDING * 2, REMOTE_MIN_HEIGHT)
+        // The page scrolls only when it must: when the TV card sits above the remote, or on a very small phone.
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(SCREEN_PADDING),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(24.dp)
+        ) {
+            if (!hasPermission) {
+                PermissionCard(
+                    onAllow = { askPermission.launch(LOCAL_NETWORK_PERMISSION) },
+                    onOpenSettings = {
+                        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                        // After allowing it there, tapping "Allow" here picks it up.
+                        context.startActivity(intent)
+                    },
+                )
+            } else if (state.fixerOpen) {
+                FixerScreen(
+                    state = state,
+                    onFindTvs = manager::findTvs,
+                    onPickFound = manager::connectToFound,
+                    onConnectIp = manager::connectToIp,
+                    onClose = manager::closeFixer,
+                )
+                return@Column                                  // no remote while the fixer is open
+            } else if (state.tv == null || state.choosingTv || state.connection != Connection.Connected) {
+                // Once connected, the remote's top row shows the TV name and status, so the card hides.
+                TvCard(
+                    state = state,
+                    onFindTvs = manager::findTvs,
+                    onPickFound = manager::connectToFound,
+                    onPickSaved = manager::switchTo,
+                    onRenameTv = manager::renameTv,
+                    onDeleteTv = manager::deleteTv,
+                    onOpenFixer = manager::openFixer,
+                    onRetry = manager::retry,
+                    onChangeTv = manager::changeTv,
+                    onCancel = manager::cancelChangeTv,
+                )
+            }
+            RemoteScreen(
+                tvName = state.tv?.let { displayName(it) } ?: "No TV yet",
+                connected = state.connection == Connection.Connected,
+                onPress = manager::press,
+                onTvNameClick = manager::changeTv,
+                onType = manager::typeText,
+                modifier = Modifier.height(remoteHeight),
             )
         }
-        RemoteScreen(
-            tvName = state.tv?.let { displayName(it) } ?: "No TV yet",
-            connected = state.connection == Connection.Connected,
-            onPress = manager::press,
-            onTvNameClick = manager::changeTv,
-            onType = manager::typeText,
-        )
     }
 }
 

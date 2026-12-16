@@ -13,10 +13,12 @@ import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -66,6 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import com.aheggy.tvremote.R
 import com.aheggy.tvremote.tv.RemoteKey
 import com.aheggy.tvremote.ui.theme.RemoteColors
@@ -87,9 +90,16 @@ private const val DIMMED = 0.35f
 // The smallest area a finger can tap. Buttons that look smaller still catch taps in this much space.
 private val TAP_SIZE = 44.dp
 
+// The small round buttons (Input, Back, Home, Mute, media, Settings, Keyboard) and their icons.
+private val ROUND_KEY_SIZE = 52.dp
+private val ROUND_ICON_SIZE = 26.dp
+
 // The power button's outer size (red circle + ring). The Input button sits in a box this wide
 // on the other side, so the TV name stays in the middle.
-private val POWER_SIZE = 56.dp
+private val POWER_SIZE = 64.dp
+
+// Width of the CH and VOL bars.
+private val BAR_WIDTH = 56.dp
 
 // The whole remote. Buttons stay in fixed places so users always find them.
 // The screen doesn't know which TV brand it talks to: it hands each key to onPress (the TV manager).
@@ -123,10 +133,11 @@ fun RemoteScreen(
         Toast.makeText(context, "Hold to turn off", Toast.LENGTH_SHORT).show()
     }
 
+    // The remote fills the height AppScreen gives it (one phone screen).
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // 1. Top row: Input | TV name + status | Power
         Row(
@@ -150,10 +161,11 @@ fun RemoteScreen(
         }
 
         // Everything below is dimmed when not connected. alpha = see-through-ness (1 = solid).
+        // weight(1f): this part takes all the height left under the top row.
         Column(
-            Modifier.alpha(dim(connected)),
+            Modifier.weight(1f).fillMaxWidth().alpha(dim(connected)),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // 2. App buttons
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -161,12 +173,16 @@ fun RemoteScreen(
                 AppButton("Netflix", R.drawable.ic_movie, Color.Black, connected) { press(RemoteKey.NETFLIX) }
             }
 
-            // 3. D-pad
-            DPad(press, connected)
+            // 3. D-pad: its row gets half of the spare height (weight). The pad is 70% of the screen
+            // width, or smaller if the row isn't that tall.
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                DPad(press, connected, size = min(maxWidth * 0.7f, maxHeight))
+            }
 
             // 4. CH bar | Back, Home (stacked) and Mute beside them | VOL bar
+            // This row gets the other half of the spare height; the bars stretch to its full height.
             Row(
-                Modifier.fillMaxWidth(),
+                Modifier.weight(1f).fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -304,10 +320,10 @@ private fun PowerButton(enabled: Boolean, onPower: () -> Unit, onTooShort: () ->
         contentAlignment = Alignment.Center
     ) {
         Box(
-            Modifier.size(TAP_SIZE).clip(CircleShape).background(RemoteColors.Power),
+            Modifier.size(ROUND_KEY_SIZE).clip(CircleShape).background(RemoteColors.Power),
             contentAlignment = Alignment.Center
         ) {
-            Icon(painterResource(R.drawable.ic_power_settings_new), null, tint = RemoteColors.Icon)
+            Icon(painterResource(R.drawable.ic_power_settings_new), null, tint = RemoteColors.Icon, modifier = Modifier.size(28.dp))
         }
     }
 }
@@ -364,9 +380,9 @@ private fun RowScope.AppButton(
                 Modifier.size(24.dp).clip(CircleShape).background(circleColor),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(painterResource(icon), null, tint = RemoteColors.Icon, modifier = Modifier.size(16.dp))
+                Icon(painterResource(icon), null, tint = RemoteColors.Icon, modifier = Modifier.size(18.dp))
             }
-            Text(name, color = RemoteColors.Icon, style = MaterialTheme.typography.labelLarge)
+            Text(name, color = RemoteColors.Icon, style = MaterialTheme.typography.titleSmall)
         }
     }
 }
@@ -376,42 +392,42 @@ private fun RowScope.AppButton(
 private fun RowScope.ColorKey(letter: String, color: Color, enabled: Boolean, onClick: () -> Unit) {
     ShortButton(visibleHeight = 28.dp, shape = RoundedCornerShape(8.dp), enabled = enabled, onClick = onClick) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(letter, color = RemoteColors.Icon, style = MaterialTheme.typography.labelSmall)
+            Text(letter, color = RemoteColors.Icon, style = MaterialTheme.typography.labelMedium)
             Box(Modifier.width(16.dp).height(2.dp).clip(RoundedCornerShape(1.dp)).background(color))
         }
     }
 }
 
-// The round arrow pad (160 dp) with OK in the middle. Arrows repeat while held.
-// 52 + 56 + 52 = 160: each arrow is 52 dp, OK is 56 dp, so every part is easy to tap.
+// The round arrow pad with OK in the middle. Arrows repeat while held.
+// Everything inside grows with `size`: each arrow is a third of the pad, OK a bit more than a third.
 @Composable
-private fun DPad(press: (RemoteKey) -> Unit, enabled: Boolean) {
+private fun DPad(press: (RemoteKey) -> Unit, enabled: Boolean, size: Dp) {
     Box(
         Modifier
-            .size(160.dp)
+            .size(size)
             .clip(CircleShape)
             .background(RemoteColors.Key)
     ) {
-        val arrow = Modifier.size(52.dp)
+        val arrow = Modifier.size(size * 0.32f)
         HoldKey(R.drawable.ic_keyboard_arrow_up, "Up", RemoteKey.UP, press, enabled, arrow.align(Alignment.TopCenter))
         HoldKey(R.drawable.ic_keyboard_arrow_left, "Left", RemoteKey.LEFT, press, enabled, arrow.align(Alignment.CenterStart))
         HoldKey(R.drawable.ic_keyboard_arrow_right, "Right", RemoteKey.RIGHT, press, enabled, arrow.align(Alignment.CenterEnd))
         HoldKey(R.drawable.ic_keyboard_arrow_down, "Down", RemoteKey.DOWN, press, enabled, arrow.align(Alignment.BottomCenter))
         Box(
             Modifier
-                .size(56.dp)
+                .size(size * 0.36f)
                 .align(Alignment.Center)
                 .clip(CircleShape)
                 .background(RemoteColors.KeyLight)
                 .clickable(enabled = enabled, onClickLabel = "OK") { press(RemoteKey.OK) },
             contentAlignment = Alignment.Center
         ) {
-            Text("OK", color = RemoteColors.Icon, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("OK", color = RemoteColors.Icon, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         }
     }
 }
 
-// A tall bar (52 dp wide): top key, label in the middle, bottom key. Used for CH and VOL. Both ends repeat while held.
+// A tall bar (as tall as its row): top key, label in the middle, bottom key. Used for CH and VOL. Both ends repeat while held.
 @Composable
 private fun RockerBar(
     label: String,
@@ -422,15 +438,15 @@ private fun RockerBar(
     press: (RemoteKey) -> Unit,
     enabled: Boolean,
 ) {
-    val bar = RoundedCornerShape(26.dp)
+    val bar = RoundedCornerShape(BAR_WIDTH / 2)
     Column(
-        Modifier.width(52.dp).height(150.dp).clip(bar).background(RemoteColors.Key),
+        Modifier.width(BAR_WIDTH).fillMaxHeight().clip(bar).background(RemoteColors.Key),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // weight(1f): each key takes half of what's left after the label.
         val half = Modifier.fillMaxWidth().weight(1f)
         HoldKey(upIcon, "$label up", upKey, press, enabled, half, bar)
-        Text(label, color = RemoteColors.Icon.copy(alpha = 0.7f), style = MaterialTheme.typography.labelMedium)
+        Text(label, color = RemoteColors.Icon.copy(alpha = 0.7f), style = MaterialTheme.typography.labelLarge)
         HoldKey(downIcon, "$label down", downKey, press, enabled, half, bar)
     }
 }
@@ -482,11 +498,11 @@ private fun HoldKey(
             },
         contentAlignment = Alignment.Center
     ) {
-        Icon(painterResource(icon), null, tint = RemoteColors.Icon, modifier = Modifier.size(28.dp))
+        Icon(painterResource(icon), null, tint = RemoteColors.Icon, modifier = Modifier.size(32.dp))
     }
 }
 
-// A small dark gray round button (44 dp) with a white icon.
+// A small dark gray round button (52 dp) with a white icon.
 @Composable
 private fun IconKey(
     @DrawableRes icon: Int,
@@ -497,14 +513,14 @@ private fun IconKey(
 ) {
     Box(
         modifier
-            .size(TAP_SIZE)
+            .size(ROUND_KEY_SIZE)
             .clip(CircleShape)
             .background(RemoteColors.Key)
             .clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
-        Icon(painterResource(icon), null, tint = RemoteColors.Icon, modifier = Modifier.size(22.dp))
+        Icon(painterResource(icon), null, tint = RemoteColors.Icon, modifier = Modifier.size(ROUND_ICON_SIZE))
     }
 }
 
@@ -513,7 +529,7 @@ private fun IconKey(
 private fun LabeledKey(@DrawableRes icon: Int, label: String, enabled: Boolean, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         IconKey(icon, label, enabled, onClick = onClick)
-        Text(label, color = RemoteColors.Icon.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
+        Text(label, color = RemoteColors.Icon.copy(alpha = 0.7f), style = MaterialTheme.typography.labelMedium)
     }
 }
 
@@ -547,12 +563,12 @@ private fun TypeDialog(onSend: (String) -> Unit, onDismiss: () -> Unit) {
 }
 
 // Lets Android Studio draw the screen in the Design view without running the app.
-@Preview(showBackground = true, backgroundColor = 0xFF101012, widthDp = 360, heightDp = 760)
+@Preview(showBackground = true, backgroundColor = 0xFF101012, widthDp = 400, heightDp = 860)
 @Composable
 fun RemoteScreenPreview() {
     TVRemoteTheme {
         Box(Modifier.fillMaxSize().background(RemoteColors.Background).padding(16.dp)) {
-            RemoteScreen(tvName = "LG TV", connected = true, onPress = {}, onTvNameClick = {})
+            RemoteScreen(tvName = "LG TV", connected = true, onPress = {}, onTvNameClick = {}, modifier = Modifier.fillMaxSize())
         }
     }
 }
