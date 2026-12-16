@@ -40,7 +40,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.max
 import androidx.core.content.ContextCompat
 import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -51,9 +50,6 @@ import com.aheggy.tvremote.UiState
 // Space around the screen's edge.
 private val SCREEN_PADDING = 16.dp
 
-// The remote never gets shorter than this; on smaller screens the page scrolls instead.
-// (All rows except the D-pad ≈ 470 dp, plus the smallest D-pad, 180 dp.)
-private val REMOTE_MIN_HEIGHT = 650.dp
 
 // Android 17 (API 37) asks the user before an app may reach devices on the home network.
 private const val LOCAL_NETWORK_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
@@ -84,8 +80,9 @@ fun AppScreen(modifier: Modifier = Modifier, manager: TvManager = viewModel()) {
     // BoxWithConstraints: a Box that tells its content how much room it has (maxWidth, maxHeight).
     // We use it to make the remote exactly one screen tall.
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val remoteHeight = max(maxHeight - SCREEN_PADDING * 2, REMOTE_MIN_HEIGHT)
-        // The page scrolls only when it must: when the TV card sits above the remote, or on a very small phone.
+        // The remote sizes itself to this height (and scrolls by itself only on a very small phone).
+        val remoteHeight = maxHeight - SCREEN_PADDING * 2
+        // The page scrolls only when the TV card sits above the remote.
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(SCREEN_PADDING),
             horizontalAlignment = Alignment.CenterHorizontally,

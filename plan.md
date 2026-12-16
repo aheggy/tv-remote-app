@@ -33,8 +33,11 @@ Tick a box `[x]` when the step works on a real phone and TV, and commit.
    (2026-12-16) Remote final layout (Ahmed's spec), fills the screen: top row Input | TV name + status dot
    (tap = Change TV) | Power (hold 0.5 s, ring fills; quick tap = shake + "HOLD", sends nothing);
    Settings | YouTube | Netflix | Keyboard (no action yet; Type window code kept); CH bar | Back, Home, Mute | VOL bar
-   (bars 200 dp, middle column centered, 12 dp gaps); D-pad 62% of width (smaller on short screens); media row;
-   A-D color row. App row all 52 dp tall. Equal gaps between rows (SpaceEvenly). Scrolls only under 650 dp.
+   (bars 64 dp wide, height from the space left; middle column 8 dp gaps); D-pad 70% of width, four separate
+   arrow buttons (6 dp diagonal gaps, 12 dp dark ring around OK); media row; A-D round color row in the same columns.
+   Sizes come from the real screen (`remoteSizes` in RemoteScreen.kt): round keys 12.7% of width, 44-60 dp.
+   One icon size (20 dp), one label style (14 sp medium). Equal gaps (SpaceBetween); scrolls only if it can't fit.
+   Previews: 360x640, 411x891, 480x1000.
    TV name: the saved name, "My TV" if none. LgDriver now asks the model name again while the name is empty or
    the old stand-in "LG TV". Dark theme.
    Icons are Material Symbols vector files in res/drawable (no icon library). New LG mappings not yet tried on the TV:
