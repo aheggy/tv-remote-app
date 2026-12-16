@@ -10,3 +10,7 @@ build/
 
 # LG pairing key from tools/lg-test.mjs (a secret, never commit)
 tools/.lg-client-key
+# Google Play upload key and its passwords (secrets, never commit)
+*.jks
+*.keystore
+keystore.properties
