@@ -15,6 +15,7 @@ Tick a box `[x]` when the step works on a real phone and TV, and commit.
 - 2026-12-14: `TvDriver.connect` returns the updated `SavedTv` (with the new pairing key); drivers have `disconnect()`.
 - 2026-12-15: Ahmed: no "type the IP" box on the setup screen, only the found-TVs list. Typing the IP stays as a step in the connection fixer (Phase 5) for networks that block the scan. `TvManager.connectToIp` is kept for it.
 - 2026-12-15: Ahmed: build each step fully and explain afterwards (no TODO parts for him to type). Still small steps, explain new terms, and pause for him to run it.
+- 2026-12-16: Ahmed: code walkthrough and learning sessions wait until after the Google Play launch. TV tests of the new remote also later.
 
 ## Next session starts here
 0. (2026-12-15) SSDP scan + "TVs on your Wi-Fi" list are written and run on the phone (away from the TV).
@@ -52,7 +53,7 @@ Tick a box `[x]` when the step works on a real phone and TV, and commit.
    `ST: urn:lge-com:service:webos-second-screen:1` (checked from the Mac, 2026-12-14).
    Failures go in `LESSONS.md` (with Logcat lines from `tag:LgDriver` / `tag:TvManager`, IP hidden), then fix.
 2. Tick the Phase 1 and Phase 2 steps that work on the real TV.
-3. Back to learning mode: walk Ahmed through the new code (`LgDriver`, `TvManager`, `SavedTvStore`, `AppScreen`).
+3. After the Google Play launch (Ahmed, 2026-12-16): learning mode, walk Ahmed through the code (`LgDriver`, `TvManager`, `SavedTvStore`, `AppScreen`).
 
 ## Phase 0: Set up (one session)
 - [x] Ask Ahmed which TVs he can test on (brand, model year) and whether he has a Google TV stick/box.
