@@ -30,13 +30,10 @@ The app sends information **only to TVs on the same Wi-Fi network as your phone*
 Nothing is sent to me or to any server on the internet. The app contains no advertising, analytics,
 tracking or crash-reporting code.
 
-## Android backup
+## Backups and new phones
 
-If backup is turned on in your phone's settings, Android's built-in backup may include the app's
-list of saved TVs (described above) in your device backup, stored in your Google account by Google.
-This is a standard Android feature under your control in your phone's settings. I can't access these
-backups. The pairing keys in a backup stay encrypted, and they can't be decrypted on another phone,
-so on a new phone you may need to pair your TV again.
+The list of saved TVs is left out of Android's backup and out of the copy Android makes when you move
+to a new phone. It stays on this phone only. On a new phone, you pair your TV once again.
 
 ## Permissions the app asks for
 
