@@ -73,7 +73,9 @@ class LgDriver : TvDriver {
                 val key = register(tv.pairingKey)
                 pointer = openPointerSocket(client, ip)
                 Log.d(TAG, "Connected on $url")
-                val name = tv.name.ifBlank { askModelName()?.let { "LG $it" } ?: "LG TV" }
+                // Ask the TV for its model (like "LG 55UQ7570PUJ") until we know it, unless the user renamed it.
+                // "LG TV" was the old stand-in name, so it counts as not known. Empty = still not known.
+                val name = if (tv.name.isBlank() || tv.name == "LG TV") askModelName()?.let { "LG $it" } ?: "" else tv.name
                 return tv.copy(pairingKey = key, name = name)
             } catch (e: CancellationException) {
                 closeSockets()

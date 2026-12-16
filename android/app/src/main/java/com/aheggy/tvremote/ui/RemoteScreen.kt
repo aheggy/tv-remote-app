@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -107,15 +108,16 @@ private val POWER_SIZE = 64.dp
 // Width of the CH and VOL bars.
 private val BAR_WIDTH = 56.dp
 
-// Space between rows.
-private val GAP = 10.dp
+// Height of the CH and VOL bars (and of their row).
+private val BAR_HEIGHT = 200.dp
 
-// The CH and VOL bars are never shorter than Back, Home and Mute stacked with small gaps.
-private val BAR_MIN_HEIGHT = ROUND_KEY_SIZE * 3 + 16.dp
+// The smallest gap we allow between rows when the screen is short.
+private val MIN_GAP = 8.dp
 
-// All rows except the D-pad need at least this much height:
-// top row + app row + CH/VOL row + media row + color row (44 dp tap area), and the 5 gaps between the 6 rows.
-private val OTHER_ROWS_MIN_HEIGHT = POWER_SIZE + ROUND_KEY_SIZE + BAR_MIN_HEIGHT + ROUND_KEY_SIZE + TAP_SIZE + GAP * 5
+// All rows except the D-pad need this much height:
+// top row + app row + CH/VOL row + media row + color row (44 dp tap area), plus 7 small gaps
+// (SpaceEvenly puts a gap before, between and after the 6 rows).
+private val OTHER_ROWS_MIN_HEIGHT = POWER_SIZE + ROUND_KEY_SIZE + BAR_HEIGHT + ROUND_KEY_SIZE + TAP_SIZE + MIN_GAP * 7
 
 // The D-pad never gets smaller than this, even on a short screen.
 private val DPAD_MIN_SIZE = 180.dp
@@ -148,13 +150,16 @@ fun RemoteScreen(
     // The remote fills the height AppScreen gives it (one phone screen).
     // BoxWithConstraints tells us that height (maxHeight) and the width (maxWidth), so we can size the D-pad.
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        // D-pad: 70% of the width, but smaller if the screen is short, so the other rows still fit.
-        val padSize = min(maxWidth * 0.7f, maxHeight - OTHER_ROWS_MIN_HEIGHT).coerceAtLeast(DPAD_MIN_SIZE)
+        // D-pad: 62% of the width, but smaller if the screen is short, so the other rows still fit.
+        val padSize = min(maxWidth * 0.62f, maxHeight - OTHER_ROWS_MIN_HEIGHT).coerceAtLeast(DPAD_MIN_SIZE)
+        val rowDim = Modifier.alpha(dim(connected))   // dimmed when not connected (alpha 1 = solid)
 
+        // SpaceEvenly: the free height is shared out equally before, between and after the rows,
+        // so all the gaps are the same size.
         Column(
             Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(GAP)
+            verticalArrangement = Arrangement.SpaceEvenly
         ) {
             // 1. Top row: Input | TV name + status | Power
             Row(
@@ -162,9 +167,7 @@ fun RemoteScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(Modifier.width(POWER_SIZE), contentAlignment = Alignment.CenterStart) {
-                    IconKey(R.drawable.ic_input, "Input", connected, Modifier.alpha(dim(connected))) {
-                        press(RemoteKey.INPUT)
-                    }
+                    IconKey(R.drawable.ic_input, "Input", connected, rowDim) { press(RemoteKey.INPUT) }
                 }
                 TvNameAndStatus(
                     tvName, connected, onClick = onTvNameClick,
@@ -177,63 +180,54 @@ fun RemoteScreen(
                 )
             }
 
-            // Everything below the top row is dimmed when not connected. alpha = see-through-ness (1 = solid).
-            // weight(1f): this part takes all the height left under the top row.
-            Column(
-                Modifier.weight(1f).fillMaxWidth().alpha(dim(connected)),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(GAP)
+            // 2. App row: Settings | YouTube | Netflix | Keyboard, all 52 dp tall so they line up.
+            Row(
+                rowDim.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                // 2. App row: Settings | YouTube | Netflix | Keyboard
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconKey(R.drawable.ic_settings, "Settings", connected) { press(RemoteKey.SETTINGS) }
-                    AppButton("YouTube", R.drawable.ic_play_arrow, RemoteColors.Red, connected) { press(RemoteKey.YOUTUBE) }
-                    AppButton("Netflix", R.drawable.ic_movie, Color.Black, connected) { press(RemoteKey.NETFLIX) }
-                    // No action yet (Ahmed, 2026-12-16). To use the Type window again: `typing = true` here.
-                    IconKey(R.drawable.ic_keyboard, "Keyboard", connected) { vibrate() }
-                }
+                IconKey(R.drawable.ic_settings, "Settings", connected) { press(RemoteKey.SETTINGS) }
+                AppButton("YouTube", R.drawable.ic_play_arrow, RemoteColors.Red, connected) { press(RemoteKey.YOUTUBE) }
+                AppButton("Netflix", R.drawable.ic_movie, Color.Black, connected) { press(RemoteKey.NETFLIX) }
+                // No action yet (Ahmed, 2026-12-16). To use the Type window again: `typing = true` here.
+                IconKey(R.drawable.ic_keyboard, "Keyboard", connected) { vibrate() }
+            }
 
-                // 3. CH bar | Back, Home, Mute in one column | VOL bar.
-                // weight(1f): this row takes all the spare height, which pushes the D-pad down to the thumb.
-                // The bars and the middle column are as tall as the row.
-                Row(
-                    Modifier.weight(1f).fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    RockerBar("CH", RemoteKey.CHANNEL_UP, RemoteKey.CHANNEL_DOWN,
-                        R.drawable.ic_keyboard_arrow_up, R.drawable.ic_keyboard_arrow_down, press, connected)
-                    // SpaceBetween: first button at the top, last at the bottom, the middle one halfway.
-                    Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
-                        IconKey(R.drawable.ic_arrow_back, "Back", connected) { press(RemoteKey.BACK) }
-                        IconKey(R.drawable.ic_home, "Home", connected) { press(RemoteKey.HOME) }
-                        IconKey(R.drawable.ic_volume_off, "Mute", connected) { press(RemoteKey.MUTE) }
-                    }
-                    RockerBar("VOL", RemoteKey.VOLUME_UP, RemoteKey.VOLUME_DOWN,
-                        R.drawable.ic_add, R.drawable.ic_remove, press, connected)
+            // 3. CH bar | Back, Home, Mute | VOL bar. The bars are BAR_HEIGHT tall; the middle column
+            // sits centered next to them (verticalAlignment), its buttons 12 dp apart.
+            Row(
+                rowDim.fillMaxWidth().height(BAR_HEIGHT),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RockerBar("CH", RemoteKey.CHANNEL_UP, RemoteKey.CHANNEL_DOWN,
+                    R.drawable.ic_keyboard_arrow_up, R.drawable.ic_keyboard_arrow_down, press, connected)
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    IconKey(R.drawable.ic_arrow_back, "Back", connected) { press(RemoteKey.BACK) }
+                    IconKey(R.drawable.ic_home, "Home", connected) { press(RemoteKey.HOME) }
+                    IconKey(R.drawable.ic_volume_off, "Mute", connected) { press(RemoteKey.MUTE) }
                 }
+                RockerBar("VOL", RemoteKey.VOLUME_UP, RemoteKey.VOLUME_DOWN,
+                    R.drawable.ic_add, R.drawable.ic_remove, press, connected)
+            }
 
-                // 4. D-pad, low on the screen where the thumb reaches.
-                DPad(press, connected, size = padSize)
+            // 4. D-pad, centered.
+            DPad(press, connected, size = padSize, modifier = rowDim)
 
-                // 5. Media row
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    IconKey(R.drawable.ic_fast_rewind, "Rewind", connected) { press(RemoteKey.REWIND) }
-                    IconKey(R.drawable.ic_play_pause, "Play or pause", connected) { press(RemoteKey.PLAY_PAUSE) }
-                    IconKey(R.drawable.ic_stop, "Stop", connected) { press(RemoteKey.STOP) }
-                    IconKey(R.drawable.ic_fast_forward, "Fast forward", connected) { press(RemoteKey.FAST_FORWARD) }
-                }
+            // 5. Media row
+            Row(rowDim.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                IconKey(R.drawable.ic_fast_rewind, "Rewind", connected) { press(RemoteKey.REWIND) }
+                IconKey(R.drawable.ic_play_pause, "Play or pause", connected) { press(RemoteKey.PLAY_PAUSE) }
+                IconKey(R.drawable.ic_stop, "Stop", connected) { press(RemoteKey.STOP) }
+                IconKey(R.drawable.ic_fast_forward, "Fast forward", connected) { press(RemoteKey.FAST_FORWARD) }
+            }
 
-                // 6. Color row
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ColorKey("A", RemoteColors.Red, connected) { press(RemoteKey.RED) }
-                    ColorKey("B", RemoteColors.Green, connected) { press(RemoteKey.GREEN) }
-                    ColorKey("C", RemoteColors.Yellow, connected) { press(RemoteKey.YELLOW) }
-                    ColorKey("D", RemoteColors.Blue, connected) { press(RemoteKey.BLUE) }
-                }
+            // 6. Color row
+            Row(rowDim.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ColorKey("A", RemoteColors.Red, connected) { press(RemoteKey.RED) }
+                ColorKey("B", RemoteColors.Green, connected) { press(RemoteKey.GREEN) }
+                ColorKey("C", RemoteColors.Yellow, connected) { press(RemoteKey.YELLOW) }
+                ColorKey("D", RemoteColors.Blue, connected) { press(RemoteKey.BLUE) }
             }
         }
     }
@@ -376,7 +370,7 @@ private fun PowerButton(enabled: Boolean, onPower: () -> Unit, onTooShort: () ->
     }
 }
 
-// A button that LOOKS shorter than a finger (36 or 28 dp) but still catches taps over 44 dp of height.
+// A wide button. If it LOOKS shorter than a finger (like the 28 dp color keys), it still catches taps over 44 dp.
 // The outer box takes the tap; the inner, smaller box is what you see, and shows the press ripple.
 // MutableInteractionSource: a little "news feed" of touches (pressed, released) that the outer box
 // writes to and the inner box reads from, so the ripple appears on the inner box.
@@ -392,7 +386,7 @@ private fun RowScope.ShortButton(
     Box(
         Modifier
             .weight(1f)                                   // share the row equally with the others
-            .height(TAP_SIZE)
+            .heightIn(min = TAP_SIZE)                     // at least 44 dp to tap, taller if the button is
             .clickable(enabled = enabled, interactionSource = touches, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -410,7 +404,7 @@ private fun RowScope.ShortButton(
     }
 }
 
-// A wide, short button that opens an app on the TV: a colored circle with an icon, then the app's name.
+// A wide pill button (as tall as the round keys) that opens an app on the TV: a colored circle with an icon, then the app's name.
 @Composable
 private fun RowScope.AppButton(
     name: String,
@@ -419,7 +413,7 @@ private fun RowScope.AppButton(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    ShortButton(visibleHeight = 36.dp, shape = RoundedCornerShape(18.dp), enabled = enabled, onClick = onClick) {
+    ShortButton(visibleHeight = ROUND_KEY_SIZE, shape = RoundedCornerShape(ROUND_KEY_SIZE / 2), enabled = enabled, onClick = onClick) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -475,7 +469,7 @@ private fun DPad(press: (RemoteKey) -> Unit, enabled: Boolean, size: Dp, modifie
     }
 }
 
-// A tall bar (as tall as its row): top key, label in the middle, bottom key. Used for CH and VOL. Both ends repeat while held.
+// A tall bar (as tall as its row, BAR_HEIGHT): top key, label in the middle, bottom key. Used for CH and VOL. Both ends repeat while held.
 @Composable
 private fun RockerBar(
     label: String,

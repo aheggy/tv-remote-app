@@ -33,8 +33,10 @@ Tick a box `[x]` when the step works on a real phone and TV, and commit.
    (2026-12-16) Remote final layout (Ahmed's spec), fills the screen: top row Input | TV name + status dot
    (tap = Change TV) | Power (hold 0.5 s, ring fills; quick tap = shake + "HOLD", sends nothing);
    Settings | YouTube | Netflix | Keyboard (no action yet; Type window code kept); CH bar | Back, Home, Mute | VOL bar
-   (takes the spare height); D-pad low, 70% of width (smaller on short screens); media row; A-D color row.
-   Scrolls only under 620 dp. Dark theme.
+   (bars 200 dp, middle column centered, 12 dp gaps); D-pad 62% of width (smaller on short screens); media row;
+   A-D color row. App row all 52 dp tall. Equal gaps between rows (SpaceEvenly). Scrolls only under 650 dp.
+   TV name: the saved name, "My TV" if none. LgDriver now asks the model name again while the name is empty or
+   the old stand-in "LG TV". Dark theme.
    Icons are Material Symbols vector files in res/drawable (no icon library). New LG mappings not yet tried on the TV:
    CHANNELUP/DOWN, MENU (Settings), launch com.webos.app.inputpicker (Input), RED..BLUE, media rewind/stop/fastForward,
    launch youtube.leanback.v4 / netflix. Note any that fail in LESSONS.md.

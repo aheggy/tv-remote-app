@@ -52,8 +52,8 @@ import com.aheggy.tvremote.UiState
 private val SCREEN_PADDING = 16.dp
 
 // The remote never gets shorter than this; on smaller screens the page scrolls instead.
-// (All rows except the D-pad ≈ 440 dp, plus the smallest D-pad, 180 dp.)
-private val REMOTE_MIN_HEIGHT = 620.dp
+// (All rows except the D-pad ≈ 470 dp, plus the smallest D-pad, 180 dp.)
+private val REMOTE_MIN_HEIGHT = 650.dp
 
 // Android 17 (API 37) asks the user before an app may reach devices on the home network.
 private const val LOCAL_NETWORK_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
@@ -125,7 +125,7 @@ fun AppScreen(modifier: Modifier = Modifier, manager: TvManager = viewModel()) {
                 )
             }
             RemoteScreen(
-                tvName = state.tv?.let { displayName(it) } ?: "No TV yet",
+                tvName = state.tv?.name?.takeIf { it.isNotBlank() } ?: "My TV",   // the saved name, or "My TV" if none
                 connected = state.connection == Connection.Connected,
                 onPress = manager::press,
                 onTvNameClick = manager::changeTv,
