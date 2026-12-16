@@ -52,8 +52,8 @@ import com.aheggy.tvremote.UiState
 private val SCREEN_PADDING = 16.dp
 
 // The remote never gets shorter than this; on smaller screens the page scrolls instead.
-// (Fixed rows ≈ 360 dp + at least 170 dp each for the D-pad row and the CH/VOL row.)
-private val REMOTE_MIN_HEIGHT = 700.dp
+// (Top + app rows ≈ 130 dp, smallest D-pad 180 dp, the part under the D-pad ≈ 290 dp.)
+private val REMOTE_MIN_HEIGHT = 600.dp
 
 // Android 17 (API 37) asks the user before an app may reach devices on the home network.
 private const val LOCAL_NETWORK_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"

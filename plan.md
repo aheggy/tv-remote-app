@@ -30,10 +30,10 @@ Tick a box `[x]` when the step works on a real phone and TV, and commit.
    If the LG doesn't answer pings (reconnects every ~15 s in Logcat), remove pingInterval and note it in LESSONS.md.
    Nicer remote written (Phase 5 step 4): round D-pad, big OK, hold-to-repeat arrows and volume, vibration,
    "Type" window (LG insertText). Test typing in a YouTube or LG search box.
-   (2026-12-16) Remote redesigned to Ahmed's compact layout, no More sheet: top row Input | TV name + status dot
-   (tap = Change TV) | Power (hold 0.5 s, ring fills; a tap shows "Hold to turn off"); short YouTube / Netflix
-   buttons; 160 dp D-pad; CH bar | Back+Home, Mute | VOL bar; media row; A-D color row; Settings, Keyboard (no action
-   yet, Ahmed's choice; the Type window code is kept). Every tap area is at least 44 dp. Dark theme always.
+   (2026-12-16) Remote final layout (Ahmed's spec), fills the screen, D-pad centered vertically: top row Input |
+   TV name + status dot (tap = Change TV) | Power (hold 0.5 s, ring fills; quick tap = shake + "HOLD", sends nothing);
+   Settings | YouTube | Netflix | Keyboard (no action yet; Type window code kept); D-pad 70% of width (smaller on short
+   screens); CH bar | Back, Home, Mute | VOL bar; media row; A-D color row. Scrolls only under 600 dp. Dark theme.
    Icons are Material Symbols vector files in res/drawable (no icon library). New LG mappings not yet tried on the TV:
    CHANNELUP/DOWN, MENU (Settings), launch com.webos.app.inputpicker (Input), RED..BLUE, media rewind/stop/fastForward,
    launch youtube.leanback.v4 / netflix. Note any that fail in LESSONS.md.
