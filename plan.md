@@ -114,6 +114,9 @@ Start with the brand Ahmed owns. If he owns none of the three, start with Google
       Live since 2026-12-16; paste this URL in Play Console. Saved TVs are excluded from Android backup
       and device transfer (res/xml backup rules), so nothing leaves the phone.
 - [ ] Signed release build (AAB). Google Play Console account (one-time fee; check the current price, Ahmed pays).
+      Signed AAB works (2026-12-16): upload key C:\Users\P\keys\tv-remote-upload.jks (alias upload, backed up by Ahmed),
+      passwords in android/keystore.properties (git-ignored). Build: cd android, gradlew bundleRelease ->
+      app/build/outputs/bundle/release/app-release.aab. Raise versionCode for every upload. Not yet tested on the phone.
 - [ ] Internal testing → closed testing (Google's tester rules for new accounts) → public release.
 - **Done when:** the app is live on Google Play.
 
