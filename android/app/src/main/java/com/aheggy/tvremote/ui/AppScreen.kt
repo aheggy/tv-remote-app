@@ -9,29 +9,30 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import com.aheggy.tvremote.tv.FoundTv
-import com.aheggy.tvremote.tv.SavedTv
-import com.aheggy.tvremote.tv.isSaved
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,15 +42,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aheggy.tvremote.Connection
 import com.aheggy.tvremote.TvManager
 import com.aheggy.tvremote.UiState
+import com.aheggy.tvremote.tv.FoundTv
+import com.aheggy.tvremote.tv.SavedTv
+import com.aheggy.tvremote.tv.isSaved
 
 // Space around the screen's edge.
 private val SCREEN_PADDING = 16.dp
-
 
 // Android 17 (API 37) asks the user before an app may reach devices on the home network.
 private const val LOCAL_NETWORK_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
@@ -58,7 +60,9 @@ private fun hasLocalNetworkPermission(context: Context): Boolean =
     Build.VERSION.SDK_INT < 37 || // older Android: allowed automatically
         ContextCompat.checkSelfPermission(context, LOCAL_NETWORK_PERMISSION) == PackageManager.PERMISSION_GRANTED
 
-// The whole app screen: the TV card on top, the remote below.
+// The whole app screen: the remote, filling exactly one screen (it never scrolls).
+// The TV list (saved TVs + TVs found on the Wi-Fi) slides up over it as a bottom sheet.
+// The permission card and the connection fixer are separate screens that take the remote's place.
 @Composable
 fun AppScreen(modifier: Modifier = Modifier, manager: TvManager = viewModel()) {
     val state by manager.state.collectAsState()
@@ -77,18 +81,9 @@ fun AppScreen(modifier: Modifier = Modifier, manager: TvManager = viewModel()) {
         if (hasPermission) manager.start()
     }
 
-    // BoxWithConstraints: a Box that tells its content how much room it has (maxWidth, maxHeight).
-    // We use it to make the remote exactly one screen tall.
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        // The remote sizes itself to this height (and scrolls by itself only on a very small phone).
-        val remoteHeight = maxHeight - SCREEN_PADDING * 2
-        // The page scrolls only when the TV card sits above the remote.
-        Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(SCREEN_PADDING),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(24.dp)
-        ) {
-            if (!hasPermission) {
+    Box(modifier.fillMaxSize().padding(SCREEN_PADDING)) {
+        when {
+            !hasPermission -> ScrollingPage {
                 PermissionCard(
                     onAllow = { askPermission.launch(LOCAL_NETWORK_PERMISSION) },
                     onOpenSettings = {
@@ -97,7 +92,8 @@ fun AppScreen(modifier: Modifier = Modifier, manager: TvManager = viewModel()) {
                         context.startActivity(intent)
                     },
                 )
-            } else if (state.fixerOpen) {
+            }
+            state.fixerOpen -> ScrollingPage {
                 FixerScreen(
                     state = state,
                     onFindTvs = manager::findTvs,
@@ -105,31 +101,64 @@ fun AppScreen(modifier: Modifier = Modifier, manager: TvManager = viewModel()) {
                     onConnectIp = manager::connectToIp,
                     onClose = manager::closeFixer,
                 )
-                return@Column                                  // no remote while the fixer is open
-            } else if (state.tv == null || state.choosingTv || state.connection != Connection.Connected) {
-                // Once connected, the remote's top row shows the TV name and status, so the card hides.
-                TvCard(
-                    state = state,
-                    onFindTvs = manager::findTvs,
-                    onPickFound = manager::connectToFound,
-                    onPickSaved = manager::switchTo,
-                    onRenameTv = manager::renameTv,
-                    onDeleteTv = manager::deleteTv,
-                    onOpenFixer = manager::openFixer,
-                    onRetry = manager::retry,
-                    onChangeTv = manager::changeTv,
-                    onCancel = manager::cancelChangeTv,
-                )
             }
-            RemoteScreen(
-                tvName = state.tv?.name?.takeIf { it.isNotBlank() } ?: "My TV",   // the saved name, or "My TV" if none
+            else -> RemoteScreen(
+                status = topStatus(state),
                 connected = state.connection == Connection.Connected,
                 onPress = manager::press,
-                onTvNameClick = manager::changeTv,
+                onStatusClick = manager::changeTv,        // opens the TV list (and searches again)
                 onType = manager::typeText,
-                modifier = Modifier.height(remoteHeight),
+                modifier = Modifier.fillMaxSize(),
             )
         }
+    }
+
+    // choosingTv is true on first launch (no TV yet), after tapping the status, or after deleting the TV in use.
+    if (hasPermission && !state.fixerOpen && state.choosingTv) {
+        TvListSheet(
+            state = state,
+            onDismiss = manager::cancelChangeTv,
+            onFindTvs = manager::findTvs,
+            onPickFound = manager::connectToFound,
+            onPickSaved = manager::switchTo,
+            onRenameTv = manager::renameTv,
+            onDeleteTv = manager::deleteTv,
+            onOpenFixer = manager::openFixer,
+            onRetry = manager::retry,
+        )
+    }
+}
+
+// What the middle of the remote's top row says, from the manager's state.
+private fun topStatus(state: UiState): TopStatus {
+    val tv = state.tv
+    val c = state.connection
+    return when {
+        tv != null && c == Connection.Connected -> TopStatus(tvName(tv), "Connected", StatusSign.GREEN)
+        tv != null && c == Connection.Connecting -> TopStatus(
+            tvName(tv),
+            if (tv.pairingKey == null) "Press Accept on the TV" else "Connecting...",
+            StatusSign.BUSY,
+        )
+        state.scanning -> TopStatus("Searching for TVs...", null, StatusSign.BUSY)
+        tv == null -> TopStatus("Choose a TV", "Tap to see TVs on your Wi-Fi", StatusSign.RED)
+        c is Connection.Failed -> TopStatus(tvName(tv), "Not connected. Tap for help", StatusSign.RED)
+        else -> TopStatus(tvName(tv), "Disconnected", StatusSign.RED)
+    }
+}
+
+// The TV's saved name, or "My TV" if no name is known yet.
+private fun tvName(tv: SavedTv): String = tv.name.ifBlank { "My TV" }
+
+// For screens that can be longer than the phone (permission card, connection fixer). The remote never uses this.
+@Composable
+private fun ScrollingPage(content: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(24.dp)
+    ) {
+        content()
     }
 }
 
@@ -148,10 +177,13 @@ private fun PermissionCard(onAllow: () -> Unit, onOpenSettings: () -> Unit) {
     }
 }
 
-// The TV part: pick a saved TV or one from the Wi-Fi scan, or show which TV we use and how the connection is going.
+// The TV list as a bottom sheet: a panel that slides up over the remote. Swipe it down (or tap outside) to close.
+// Shows why the connection failed (if it did), the saved TVs, and the other TVs found on the Wi-Fi.
+@OptIn(ExperimentalMaterial3Api::class)   // ModalBottomSheet is still marked "experimental" in Material 3
 @Composable
-private fun TvCard(
+private fun TvListSheet(
     state: UiState,
+    onDismiss: () -> Unit,
     onFindTvs: () -> Unit,
     onPickFound: (FoundTv) -> Unit,
     onPickSaved: (SavedTv) -> Unit,
@@ -159,64 +191,49 @@ private fun TvCard(
     onDeleteTv: (SavedTv) -> Unit,
     onOpenFixer: () -> Unit,
     onRetry: () -> Unit,
-    onChangeTv: () -> Unit,
-    onCancel: () -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // skipPartiallyExpanded: open the sheet all the way at once (no half-open step).
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        // The list may be long (many TVs), so the sheet itself can scroll. The remote behind it never does.
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             val tv = state.tv
-            if (tv == null || state.choosingTv) {
-                val hasSaved = state.savedTvs.isNotEmpty()
-                if (hasSaved) {
-                    SavedTvList(
-                        saved = state.savedTvs,
-                        current = tv,
-                        onPick = onPickSaved,
-                        onRename = onRenameTv,
-                        onDelete = onDeleteTv,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                }
-                FoundTvList(
-                    title = if (hasSaved) "Other TVs on your Wi-Fi" else "TVs on your Wi-Fi",
-                    found = state.foundTvs.filterNot { it.isSaved(state.savedTvs) },  // saved ones are listed above
-                    state = state,
-                    onFindTvs = onFindTvs,
-                    onPick = onPickFound,
-                    onOpenFixer = onOpenFixer,
-                    onCancel = if (tv != null) onCancel else null,  // only when there's a TV to go back to
-                )
-                return@Column
-            }
-
-            Text(displayName(tv), style = MaterialTheme.typography.titleMedium)
-            Text(tv.ipAddress, style = MaterialTheme.typography.bodySmall)
-
-            when (val c = state.connection) {
-                Connection.Idle -> {}
-                Connection.Connecting -> Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CircularProgressIndicator(Modifier.padding(4.dp))
-                    Text(
-                        if (tv.pairingKey == null) "Connecting… Look at the TV and press Accept."
-                        else "Connecting…"
-                    )
-                }
-                Connection.Connected -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Connected", color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-                    TextButton(onClick = onChangeTv) { Text("Change TV") }
-                }
-                is Connection.Failed -> {
-                    Text(c.message, color = MaterialTheme.colorScheme.error)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = onRetry) { Text("Try again") }
-                        OutlinedButton(onClick = onChangeTv) { Text("Change TV") }
-                    }
+            val c = state.connection
+            // The last connection failed: say why, and offer to try again or get help.
+            if (tv != null && c is Connection.Failed) {
+                Text(displayName(tv), style = MaterialTheme.typography.titleMedium)
+                Text(c.message, color = MaterialTheme.colorScheme.error)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onRetry) { Text("Try again") }
                     TextButton(onClick = onOpenFixer) { Text("Help me connect") }
                 }
+                Spacer(Modifier.height(8.dp))
             }
+            val hasSaved = state.savedTvs.isNotEmpty()
+            if (hasSaved) {
+                SavedTvList(
+                    saved = state.savedTvs,
+                    current = tv,
+                    onPick = onPickSaved,
+                    onRename = onRenameTv,
+                    onDelete = onDeleteTv,
+                )
+                Spacer(Modifier.height(8.dp))
+            }
+            FoundTvList(
+                title = if (hasSaved) "Other TVs on your Wi-Fi" else "TVs on your Wi-Fi",
+                found = state.foundTvs.filterNot { it.isSaved(state.savedTvs) },  // saved ones are listed above
+                state = state,
+                onFindTvs = onFindTvs,
+                onPick = onPickFound,
+                onOpenFixer = onOpenFixer,
+            )
         }
     }
 }
@@ -230,7 +247,6 @@ private fun FoundTvList(
     onFindTvs: () -> Unit,
     onPick: (FoundTv) -> Unit,
     onOpenFixer: () -> Unit,
-    onCancel: (() -> Unit)?,
 ) {
     Text(title, style = MaterialTheme.typography.titleMedium)
     when {
@@ -239,7 +255,7 @@ private fun FoundTvList(
             verticalAlignment = Alignment.CenterVertically
         ) {
             CircularProgressIndicator(Modifier.size(24.dp))
-            Text("Looking for TVs…")
+            Text("Searching for TVs...")
         }
         found.isEmpty() && state.scannedOnce -> {
             Text(
@@ -255,10 +271,7 @@ private fun FoundTvList(
             FoundTvRow(tv = found, onClick = { onPick(found) })
         }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (!state.scanning) TextButton(onClick = onFindTvs) { Text("Search again") }
-        if (onCancel != null) TextButton(onClick = onCancel) { Text("Cancel") }
-    }
+    if (!state.scanning) TextButton(onClick = onFindTvs) { Text("Search again") }
 }
 
 // One TV in the found list. Also used in the connection fixer (step 2).

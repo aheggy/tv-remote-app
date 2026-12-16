@@ -24,13 +24,12 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -79,7 +78,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
 import com.aheggy.tvremote.R
 import com.aheggy.tvremote.tv.RemoteKey
@@ -129,7 +127,7 @@ private val SMALL_GAP = 8.dp
 
 // D-pad: share of the width, smallest size, gap between arrows, dark ring around OK.
 private const val DPAD_SHARE_OF_WIDTH = 0.70f
-private val DPAD_MIN = 180.dp
+private val DPAD_MIN = 120.dp
 private val DPAD_ARROW_GAP = 6.dp
 private val DPAD_RING_GAP = 12.dp
 private const val OK_SHARE_OF_DPAD = 0.36f
@@ -140,18 +138,32 @@ private const val ROW_GAPS = 5          // 6 rows → 5 gaps between them
 
 // ---------- Sizes worked out from the real screen ----------
 
+// The remote never scrolls. On a very short screen the round keys may get this small, so nothing is cut off.
+private val KEY_SMALLEST = 36.dp
+
 // All the sizes that depend on the screen, in one place.
 private class RemoteSizes(
     val key: Dp,           // small round buttons
     val dpad: Dp,          // the whole D-pad
     val bar: Dp,           // height of the CH and VOL bars
-    val neededHeight: Dp,  // height of the remote with the smallest gaps; more than that = scroll
+    val fits: Boolean,     // does everything fit in the height, with at least the smallest gaps?
     val pillPadding: Dp,   // space inside the YouTube / Netflix pills, left and right
 )
 
 // Works out the sizes for a remote `width` wide and `height` tall.
+// Start with keys sized from the width; if the remote is too tall even with the smallest D-pad,
+// make the keys 2 dp smaller and try again (only happens on very short screens).
 private fun remoteSizes(width: Dp, height: Dp): RemoteSizes {
-    val key = (width * KEY_SHARE_OF_WIDTH).coerceIn(KEY_MIN, KEY_MAX)
+    var key = (width * KEY_SHARE_OF_WIDTH).coerceIn(KEY_MIN, KEY_MAX)
+    while (true) {
+        val sizes = sizesFor(key, width, height)
+        if (sizes.fits || key <= KEY_SMALLEST) return sizes
+        key -= 2.dp
+    }
+}
+
+// The sizes for one key size.
+private fun sizesFor(key: Dp, width: Dp, height: Dp): RemoteSizes {
     // Rows that have a fixed height: top row (Power with its ring), app row, media row, color row.
     val fixedRows = (key + POWER_RING_SPACE) + key * 3
     // The bars must at least fit Back, Home and Mute next to them; taller than 5 keys looks stretched.
@@ -171,21 +183,28 @@ private fun remoteSizes(width: Dp, height: Dp): RemoteSizes {
     // Narrow pill: less inner space, so "YouTube" still fits on one line.
     val pillWidth = (width - key * 2 - SMALL_GAP * 3) / 2
     val pillPadding = if (pillWidth >= 120.dp) 14.dp else 8.dp
-    return RemoteSizes(key, dpad, bar, needed, pillPadding)
+    return RemoteSizes(key, dpad, bar, fits = needed <= height, pillPadding = pillPadding)
 }
 
 // ---------- The screen ----------
 
-// The whole remote. Buttons stay in fixed places so users always find them.
+// What the middle of the top row shows: a title (the TV's name, or "Searching for TVs..."),
+// an optional second line ("Connected"), and the little sign before it.
+data class TopStatus(val title: String, val detail: String?, val sign: StatusSign)
+
+// GREEN / RED: a colored dot. BUSY: a small spinning circle (searching, connecting).
+enum class StatusSign { GREEN, RED, BUSY }
+
+// The whole remote, exactly one screen tall: it never scrolls. Buttons stay in fixed places so users always find them.
 // The screen doesn't know which TV brand it talks to: it hands each key to onPress (the TV manager).
 // connected = false dims the buttons and makes them do nothing.
-// onTvNameClick: tapping the TV name or status opens "Change TV". onType: text typed in the keyboard window.
+// onStatusClick: tapping the status in the top row opens the TV list. onType: text typed in the keyboard window.
 @Composable
 fun RemoteScreen(
-    tvName: String,
+    status: TopStatus,
     connected: Boolean,
     onPress: (RemoteKey) -> Unit,
-    onTvNameClick: () -> Unit,
+    onStatusClick: () -> Unit,
     modifier: Modifier = Modifier,
     onType: (String) -> Unit = {},
 ) {
@@ -208,17 +227,10 @@ fun RemoteScreen(
         val key = sizes.key
         val rowDim = Modifier.alpha(dim(connected))   // dimmed when not connected (alpha 1 = solid)
 
-        // Last fallback for very small phones: if even the smallest gaps don't fit, the remote scrolls.
-        val tooShort = sizes.neededHeight > maxHeight
-        val scroll = if (tooShort) Modifier.verticalScroll(rememberScrollState()) else Modifier
-
         // SpaceBetween: first row at the top, last row at the bottom, and the free height
         // shared out equally between the rows, so all the gaps are the same.
         Column(
-            Modifier
-                .fillMaxWidth()
-                .then(scroll)                                   // then(): add these modifiers here
-                .height(max(maxHeight, sizes.neededHeight)),
+            Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
@@ -228,8 +240,8 @@ fun RemoteScreen(
                 Box(Modifier.width(key + POWER_RING_SPACE), contentAlignment = Alignment.CenterStart) {
                     IconKey(R.drawable.ic_input, "Input", key, connected, rowDim) { press(RemoteKey.INPUT) }
                 }
-                TvNameAndStatus(
-                    tvName, connected, onClick = onTvNameClick,
+                StatusArea(
+                    status, onClick = onStatusClick,
                     modifier = Modifier.weight(1f),            // takes all the space between the two buttons
                 )
                 PowerButton(
@@ -303,29 +315,52 @@ private fun dim(connected: Boolean) = if (connected) 1f else DIMMED
 
 // ---------- Top row ----------
 
-// The TV's name with a green or red dot and the word Connected / Disconnected under it. Tap = Change TV.
+// The middle of the top row. Two lines ("LG 55UQ7570PUJ" over "● Connected"), or one line when there's
+// no second line ("◌ Searching for TVs..."). Tapping it opens the TV list.
 @Composable
-private fun TvNameAndStatus(name: String, connected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+private fun StatusArea(status: TopStatus, onClick: () -> Unit, modifier: Modifier) {
     Column(
         modifier
             .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick, onClickLabel = "Change TV")
+            .clickable(onClick = onClick, onClickLabel = "Choose a TV")
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            name, color = RemoteColors.Icon, style = LABEL,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,   // long names end with "…"
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            val dotColor = if (connected) RemoteColors.Connected else RemoteColors.Disconnected
-            Box(Modifier.size(8.dp).clip(CircleShape).background(dotColor))
-            Spacer(Modifier.width(6.dp))
+        if (status.detail == null) {
+            // One line: the sign right before the title.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StatusSignView(status.sign)
+                Spacer(Modifier.width(6.dp))
+                Text(status.title, color = RemoteColors.Icon, style = LABEL, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        } else {
             Text(
-                if (connected) "Connected" else "Disconnected",
-                color = RemoteColors.Icon.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall,
+                status.title, color = RemoteColors.Icon, style = LABEL,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,   // long names end with "…"
             )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StatusSignView(status.sign)
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    status.detail,
+                    color = RemoteColors.Icon.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
+    }
+}
+
+// The little sign before the status: a green or red dot, or a small spinning circle.
+@Composable
+private fun StatusSignView(sign: StatusSign) {
+    when (sign) {
+        StatusSign.GREEN -> Box(Modifier.size(8.dp).clip(CircleShape).background(RemoteColors.Connected))
+        StatusSign.RED -> Box(Modifier.size(8.dp).clip(CircleShape).background(RemoteColors.Disconnected))
+        // CircularProgressIndicator with no progress value spins until it is removed.
+        StatusSign.BUSY -> CircularProgressIndicator(
+            Modifier.size(12.dp), color = RemoteColors.Icon, strokeWidth = 2.dp,
+        )
     }
 }
 
@@ -713,15 +748,56 @@ private fun TypeDialog(onSend: (String) -> Unit, onDismiss: () -> Unit) {
 // ---------- Previews ----------
 
 // Lets Android Studio draw the screen in the Design view without running the app.
-// Each @Preview is one phone size; Android Studio shows all three side by side.
+// Each @Preview is one phone size; Android Studio shows them side by side.
+// The padding copies the real app: 24 dp status bar on top, 48 dp gesture/button bar at the bottom,
+// and the app's own 16 dp edge. So if it fits here, it fits on a real phone of that size.
+@Composable
+private fun PreviewFrame(content: @Composable () -> Unit) {
+    TVRemoteTheme {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(RemoteColors.Background)
+                .padding(start = 16.dp, end = 16.dp, top = 24.dp + 16.dp, bottom = 48.dp + 16.dp)
+        ) {
+            content()
+        }
+    }
+}
+
 @Preview(name = "Small phone", showBackground = true, backgroundColor = 0xFF101012, widthDp = 360, heightDp = 640)
 @Preview(name = "Normal phone", showBackground = true, backgroundColor = 0xFF101012, widthDp = 411, heightDp = 891)
 @Preview(name = "Large phone", showBackground = true, backgroundColor = 0xFF101012, widthDp = 480, heightDp = 1000)
 @Composable
 fun RemoteScreenPreview() {
-    TVRemoteTheme {
-        Box(Modifier.fillMaxSize().background(RemoteColors.Background).padding(16.dp)) {
-            RemoteScreen(tvName = "LG 55UQ7570PUJ", connected = true, onPress = {}, onTvNameClick = {})
-        }
+    PreviewFrame {
+        RemoteScreen(
+            status = TopStatus("LG 55UQ7570PUJ", "Connected", StatusSign.GREEN),
+            connected = true, onPress = {}, onStatusClick = {},
+        )
+    }
+}
+
+// The top row while the app looks for TVs (buttons dimmed).
+@Preview(name = "Searching (small phone)", showBackground = true, backgroundColor = 0xFF101012, widthDp = 360, heightDp = 640)
+@Composable
+fun RemoteScreenSearchingPreview() {
+    PreviewFrame {
+        RemoteScreen(
+            status = TopStatus("Searching for TVs...", null, StatusSign.BUSY),
+            connected = false, onPress = {}, onStatusClick = {},
+        )
+    }
+}
+
+// The top row while the TV shows its "Accept" prompt.
+@Preview(name = "Pairing (normal phone)", showBackground = true, backgroundColor = 0xFF101012, widthDp = 411, heightDp = 891)
+@Composable
+fun RemoteScreenPairingPreview() {
+    PreviewFrame {
+        RemoteScreen(
+            status = TopStatus("LG 55UQ7570PUJ", "Press Accept on the TV", StatusSign.BUSY),
+            connected = false, onPress = {}, onStatusClick = {},
+        )
     }
 }

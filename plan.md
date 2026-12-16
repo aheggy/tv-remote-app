@@ -121,6 +121,9 @@ Start with the brand Ahmed owns. If he owns none of the three, start with Google
       passwords in android/keystore.properties (git-ignored). Build: cd android, gradlew bundleRelease ->
       app/build/outputs/bundle/release/app-release.aab. Raise versionCode for every upload. Run the release build on the
       phone first (v1 crashed on start from R8 packageScope, fixed in v2; see LESSONS.md).
+      v3 (2026-12-16): remote never scrolls (shrinks D-pad, then keys down to 36 dp, on short screens); TV status in the
+      top row ("Searching for TVs...", "Press Accept on the TV", name + Connected); tap it = TV list as a bottom sheet.
+      Checked on the emulator at 360x640, 411x891, 480x1000 and as a release build. Upload v3 (v2 was never uploaded).
       Play Console account created and fee paid by Ahmed (2026-12-16). Next: create the app, internal test, then
       closed test with 12+ testers for 14 days (new personal account rule) before production.
       Still to do for the listing: phone screenshots (2+; remote, saved TVs, found TVs, connection helper), later with the TV.
