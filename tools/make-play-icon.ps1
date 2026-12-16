@@ -53,4 +53,14 @@ $ErrorActionPreference = "Continue"
 & $Edge --headless --disable-gpu --hide-scrollbars --window-size="$Px,$Px" --screenshot="$outFull" ("file:///" + ($svgFile -replace '\\', '/')) 2>&1 | Out-Null
 Remove-Item $svgFile
 if (-not (Test-Path $outFull)) { throw "Edge did not save the picture. Is Edge at: $Edge ?" }
+
+# Google Play wants the icon as a 32-bit PNG (with an alpha channel); Edge saves 24-bit. Convert it.
+Add-Type -AssemblyName System.Drawing
+$src = [System.Drawing.Image]::FromFile($outFull)
+$argb = New-Object System.Drawing.Bitmap $src.Width, $src.Height, ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+$g = [System.Drawing.Graphics]::FromImage($argb)
+$g.DrawImage($src, 0, 0, $src.Width, $src.Height)
+$g.Dispose(); $src.Dispose()
+$argb.Save($outFull, [System.Drawing.Imaging.ImageFormat]::Png)
+$argb.Dispose()
 Write-Output "Saved $Out"
