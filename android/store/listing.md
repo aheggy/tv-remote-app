@@ -54,7 +54,7 @@ Steady Remote is an independent app and is not affiliated with LG Electronics, Y
 | Item | Size | Status |
 |---|---|---|
 | App icon | 512 x 512 PNG | Ready: `android/store/play-icon-512.png` |
-| Feature graphic | 1024 x 500 PNG/JPG | Ready: `android/store/feature-graphic.png` (remake: `tools/make-feature-graphic.ps1`) |
+| Feature graphic | 1024 x 500 PNG/JPG | Ready: `android/store/feature-graphic.jpg` (Play rejected the PNG; remake: `tools/make-feature-graphic.ps1`, then save as JPEG) |
 | Phone screenshots | 2 to 8; 1080 px+ wide recommended | Take on the phone (Power + Volume down): remote, saved TVs list, found TVs, connection helper |
 
 ## 3. Store settings (Grow → Store presence → Store settings)
