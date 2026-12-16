@@ -1,26 +1,80 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- App icon, front layer: the remote's D-pad. Four white arrow pieces (ring 16 to 26 from the
-     center, 4 apart on the diagonals), small dark arrows on them, and a red OK dot.
-     Everything stays inside the 66-wide safe circle in the middle, so no phone cuts it off. -->
+<!-- App icon, front layer: a small TV remote.
+     The 108 dp canvas is 330 drawing units wide, so the remote (about 100 x 188 units) stays inside
+     the safe circle in the middle that every phone keeps when it cuts the icon to its shape.
+     The shapes below are drawn around (0,0); the group moves them to the middle of the canvas (165,165).
+     Circles are written as two half arcs: "M left-edge a r,r 0 1 0 2r,0 a r,r 0 1 0 -2r,0". -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- Up, right, down, left pieces -->
-    <path android:fillColor="#FFFFFFFF"
-        android:pathData="M37.084,34.255A26,26 0,0 1,70.916 34.255L63.811,41.361A16,16 0,0 0,44.189 41.361Z" />
-    <path android:fillColor="#FFFFFFFF"
-        android:pathData="M73.745,37.084A26,26 0,0 1,73.745 70.916L66.639,63.811A16,16 0,0 0,66.639 44.189Z" />
-    <path android:fillColor="#FFFFFFFF"
-        android:pathData="M70.916,73.745A26,26 0,0 1,37.084 73.745L44.189,66.639A16,16 0,0 0,63.811 66.639Z" />
-    <path android:fillColor="#FFFFFFFF"
-        android:pathData="M34.255,70.916A26,26 0,0 1,34.255 37.084L41.361,44.189A16,16 0,0 0,41.361 63.811Z" />
-    <!-- Small dark arrows on the pieces -->
-    <path android:fillColor="#00000000" android:strokeColor="#FF2B2B30" android:strokeWidth="2"
-        android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M50.5,34.75L54,31.25L57.5,34.75M73.25,50.5L76.75,54L73.25,57.5M57.5,73.25L54,76.75L50.5,73.25M34.75,57.5L31.25,54L34.75,50.5" />
-    <!-- OK dot, in the Power red -->
-    <path android:fillColor="#FFE53935"
-        android:pathData="M54,54m-9,0a9,9 0,1 1,18 0a9,9 0,1 1,-18 0" />
+    android:viewportWidth="330"
+    android:viewportHeight="330">
+    <group
+        android:translateX="165"
+        android:translateY="165">
+
+        <!-- Remote body: rounded rectangle 100 x 188, corner radius 34 -->
+        <path
+            android:fillColor="#1F1F23"
+            android:pathData="M-16,-94H16A34,34 0,0 1,50 -60V60A34,34 0,0 1,16 94H-16A34,34 0,0 1,-50 60V-60A34,34 0,0 1,-16 -94Z" />
+
+        <!-- Input dot (top left) -->
+        <path
+            android:fillColor="#4A4A52"
+            android:pathData="M-35,-72a7,7 0,1 0,14 0a7,7 0,1 0,-14 0Z" />
+
+        <!-- Power (top right, red) -->
+        <path
+            android:fillColor="#E5484D"
+            android:pathData="M18,-72a10,10 0,1 0,20 0a10,10 0,1 0,-20 0Z" />
+
+        <!-- CH bar (left) and VOL bar (right): 15 x 52, fully rounded ends -->
+        <path
+            android:fillColor="#4A4A52"
+            android:pathData="M-40,-46.5A7.5,7.5 0,0 1,-25 -46.5V-9.5A7.5,7.5 0,0 1,-40 -9.5Z" />
+        <path
+            android:fillColor="#4A4A52"
+            android:pathData="M25,-46.5A7.5,7.5 0,0 1,40 -46.5V-9.5A7.5,7.5 0,0 1,25 -9.5Z" />
+
+        <!-- Three small dots between the bars (Back, Home, Mute) -->
+        <path
+            android:fillColor="#4A4A52"
+            android:pathData="M-5,-46a5,5 0,1 0,10 0a5,5 0,1 0,-10 0ZM-5,-29a5,5 0,1 0,10 0a5,5 0,1 0,-10 0ZM-5,-12a5,5 0,1 0,10 0a5,5 0,1 0,-10 0Z" />
+
+        <!-- D-pad: a circle... -->
+        <path
+            android:fillColor="#4A4A52"
+            android:pathData="M-38,36a38,38 0,1 0,76 0a38,38 0,1 0,-76 0Z" />
+        <!-- ...split into four arrows by two diagonal lines in the body color -->
+        <path
+            android:strokeColor="#1F1F23"
+            android:strokeWidth="5"
+            android:pathData="M-27,9L27,63M27,9L-27,63" />
+        <!-- Gap ring around OK (body color), then OK -->
+        <path
+            android:fillColor="#1F1F23"
+            android:pathData="M-19,36a19,19 0,1 0,38 0a19,19 0,1 0,-38 0Z" />
+        <path
+            android:fillColor="#5C5C66"
+            android:pathData="M-13,36a13,13 0,1 0,26 0a13,13 0,1 0,-26 0Z" />
+
+        <!-- White arrows: up, down, left, right -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M0,3L-6,12L6,12ZM0,69L-6,60L6,60ZM-35,36L-26,30L-26,42ZM35,36L26,30L26,42Z" />
+
+        <!-- A, B, C, D color dots -->
+        <path
+            android:fillColor="#E5484D"
+            android:pathData="M-29,84a5,5 0,1 0,10 0a5,5 0,1 0,-10 0Z" />
+        <path
+            android:fillColor="#30A46C"
+            android:pathData="M-13,84a5,5 0,1 0,10 0a5,5 0,1 0,-10 0Z" />
+        <path
+            android:fillColor="#F5D90A"
+            android:pathData="M3,84a5,5 0,1 0,10 0a5,5 0,1 0,-10 0Z" />
+        <path
+            android:fillColor="#3E63DD"
+            android:pathData="M19,84a5,5 0,1 0,10 0a5,5 0,1 0,-10 0Z" />
+    </group>
 </vector>
