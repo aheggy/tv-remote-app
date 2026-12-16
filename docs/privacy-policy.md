@@ -1,8 +1,8 @@
-# Privacy Policy for TV Remote
+# Privacy Policy for Steady Remote
 
 **Effective date:** December 16, 2026
 
-TV Remote is a free Android app that lets you control your smart TV from your phone over your home Wi-Fi.
+Steady Remote is a free Android app that lets you control your smart TV from your phone over your home Wi-Fi.
 It is made by Ahmed Heggy, an independent developer ("I", "me").
 
 **The short version:** the app talks only to the TVs on your home network. It has no servers, no accounts,
@@ -56,7 +56,7 @@ connected to any TV maker.
 
 - To remove one TV: delete it from the app's list of saved TVs.
 - To remove everything: uninstall the app, or clear its storage in your phone's settings
-  (Settings → Apps → TV Remote → Storage → Clear storage).
+  (Settings → Apps → Steady Remote → Storage → Clear storage).
 - You can also remove the app from your TV's list of connected devices in the TV's settings.
 
 ## Children

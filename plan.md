@@ -16,6 +16,7 @@ Tick a box `[x]` when the step works on a real phone and TV, and commit.
 - 2026-12-15: Ahmed: no "type the IP" box on the setup screen, only the found-TVs list. Typing the IP stays as a step in the connection fixer (Phase 5) for networks that block the scan. `TvManager.connectToIp` is kept for it.
 - 2026-12-15: Ahmed: build each step fully and explain afterwards (no TODO parts for him to type). Still small steps, explain new terms, and pause for him to run it.
 - 2026-12-16: Ahmed: code walkthrough and learning sessions wait until after the Google Play launch. TV tests of the new remote also later.
+- 2026-12-16: App name "Steady Remote" (says it connects every time). Web search found no app with that name; not a trademark check.
 
 ## Next session starts here
 0. (2026-12-15) SSDP scan + "TVs on your Wi-Fi" list are written and run on the phone (away from the TV).
@@ -107,7 +108,8 @@ Start with the brand Ahmed owns. If he owns none of the three, start with Google
       Icon done 2026-12-16 (Ahmed's design): dark remote on light gray #ECEEF2 (layers in res/drawable,
       wired in mipmap-anydpi-v26; monochrome = same foreground, shows as a plain bar with themed icons).
       Store PNG android/store/play-icon-512.png: run tools/make-play-icon.ps1 again after any icon change
-      (it reads the icon files, needs Edge). App name still "TV Remote": decide before launch.
+      (it reads the icon files, needs Edge). App name: "Steady Remote" (Ahmed, 2026-12-16); Play title
+      "Steady Remote: TV, No Ads" (25 of 30 chars). No TV brand names in the name or title.
 - [ ] Short privacy policy: the app only talks to TVs on the home network, nothing leaves the phone.
       Written 2026-12-16: docs/privacy-policy.md (Ahmed Heggy, contact email filled in). Ahmed chose to make the repo
       public and serve it with GitHub Pages (main, /docs): https://aheggy.github.io/tv-remote-app/privacy-policy.html
