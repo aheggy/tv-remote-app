@@ -109,7 +109,8 @@ Start with the brand Ahmed owns. If he owns none of the three, start with Google
       wired in mipmap-anydpi-v26; monochrome = same foreground, shows as a plain bar with themed icons).
       Store PNG android/store/play-icon-512.png: run tools/make-play-icon.ps1 again after any icon change
       (it reads the icon files, needs Edge). App name: "Steady Remote" (Ahmed, 2026-12-16); Play title
-      "Steady Remote: TV, No Ads" (25 of 30 chars). No TV brand names in the name or title.
+      "Steady Remote for TV" (no promo words like "No Ads" in the title: Google metadata policy). No TV brand names
+      in the name or title. Listing texts and Play Console answers: android/store/listing.md.
 - [ ] Short privacy policy: the app only talks to TVs on the home network, nothing leaves the phone.
       Written 2026-12-16: docs/privacy-policy.md (Ahmed Heggy, contact email filled in). Ahmed chose to make the repo
       public and serve it with GitHub Pages (main, /docs): https://aheggy.github.io/tv-remote-app/privacy-policy.html
@@ -119,6 +120,8 @@ Start with the brand Ahmed owns. If he owns none of the three, start with Google
       Signed AAB works (2026-12-16): upload key C:\Users\P\keys\tv-remote-upload.jks (alias upload, backed up by Ahmed),
       passwords in android/keystore.properties (git-ignored). Build: cd android, gradlew bundleRelease ->
       app/build/outputs/bundle/release/app-release.aab. Raise versionCode for every upload. Not yet tested on the phone.
+      Play Console account created and fee paid by Ahmed (2026-12-16). Next: create the app, internal test, then
+      closed test with 12+ testers for 14 days (new personal account rule) before production.
 - [ ] Internal testing → closed testing (Google's tester rules for new accounts) → public release.
 - **Done when:** the app is live on Google Play.
 
