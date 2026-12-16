@@ -109,8 +109,9 @@ Start with the brand Ahmed owns. If he owns none of the three, start with Google
       Store PNG android/store/play-icon-512.png: run tools/make-play-icon.ps1 again after any icon change
       (it reads the icon files, needs Edge). App name still "TV Remote": decide before launch.
 - [ ] Short privacy policy: the app only talks to TVs on the home network, nothing leaves the phone.
-      Written 2026-12-16: docs/privacy-policy.md. To do: fill in [DEVELOPER NAME] and [CONTACT EMAIL],
-      put it at a public URL for Play Console (e.g. GitHub Pages). Saved TVs are excluded from Android backup
+      Written 2026-12-16: docs/privacy-policy.md (Ahmed Heggy, contact email filled in). Ahmed chose to make the repo
+      public and serve it with GitHub Pages (main, /docs): https://aheggy.github.io/tv-remote-app/privacy-policy.html
+      (use this URL in Play Console once Pages is on). Saved TVs are excluded from Android backup
       and device transfer (res/xml backup rules), so nothing leaves the phone.
 - [ ] Signed release build (AAB). Google Play Console account (one-time fee; check the current price, Ahmed pays).
 - [ ] Internal testing → closed testing (Google's tester rules for new accounts) → public release.

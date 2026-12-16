@@ -3,7 +3,7 @@
 **Effective date:** December 16, 2026
 
 TV Remote is a free Android app that lets you control your smart TV from your phone over your home Wi-Fi.
-It is made by [DEVELOPER NAME], an independent developer ("I", "me").
+It is made by Ahmed Heggy, an independent developer ("I", "me").
 
 **The short version:** the app talks only to the TVs on your home network. It has no servers, no accounts,
 no ads and no analytics. I don't collect, see, sell or share any of your information.
@@ -70,4 +70,4 @@ before the new version is released.
 
 ## Contact
 
-Questions about this policy: [CONTACT EMAIL]
+Questions about this policy: aa.heggy@gmail.com
