@@ -32,7 +32,8 @@ Tick a box `[x]` when the step works on a real phone and TV, and commit.
    "Type" window (LG insertText). Test typing in a YouTube or LG search box.
    (2026-12-16) Remote redesigned to Ahmed's layout: top row More | TV name + status dot (tap = Change TV) | Power
    (hold 0.5 s, ring fills; a tap shows "Hold to turn off"), YouTube / Netflix buttons, D-pad, CH bar | Back, Home,
-   Mute | VOL bar, and a "More" sheet (Settings, Input, A-D color keys, Keyboard, media keys). Dark theme always.
+   Mute | VOL bar, then Settings / Input / Keyboard, A-D color keys and media keys on the main screen
+   (Ahmed moved them out of the "More" sheet, which is gone). Dark theme always.
    Icons are Material Symbols vector files in res/drawable (no icon library). New LG mappings not yet tried on the TV:
    CHANNELUP/DOWN, MENU (Settings), launch com.webos.app.inputpicker (Input), RED..BLUE, media rewind/stop/fastForward,
    launch youtube.leanback.v4 / netflix. Note any that fail in LESSONS.md.

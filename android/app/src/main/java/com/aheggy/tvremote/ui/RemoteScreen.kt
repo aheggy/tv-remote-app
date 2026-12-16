@@ -26,10 +26,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -104,7 +102,6 @@ fun RemoteScreen(
             onPress(key)
         }
     }
-    var moreOpen by remember { mutableStateOf(false) }   // is the "More" sheet open?
     var typing by remember { mutableStateOf(false) }     // is the keyboard window open?
 
     // "Hold to turn off" hint, shown as a toast (Android's small message at the bottom).
@@ -119,12 +116,12 @@ fun RemoteScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        // 1. Top row: More | TV name + status | Power
+        // 1. Top row: (empty space) | TV name + status | Power
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconKey(R.drawable.ic_more_horiz, "More buttons", enabled = true, onClick = { moreOpen = true })
+            Spacer(Modifier.size(60.dp))                  // same width as Power, so the name stays centered
             TvNameAndStatus(
                 tvName, connected, onClick = onTvNameClick,
                 modifier = Modifier.weight(1f),            // takes all the space between the two buttons
@@ -167,21 +164,19 @@ fun RemoteScreen(
                 RockerBar("VOL", RemoteKey.VOLUME_UP, RemoteKey.VOLUME_DOWN,
                     R.drawable.ic_add, R.drawable.ic_remove, press, connected)
             }
+
+            // 5. Extra buttons: Settings, Input, Keyboard, the color keys, and the media keys.
+            ExtraButtons(
+                press = press,
+                connected = connected,
+                onKeyboard = {
+                    view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    typing = true
+                },
+            )
         }
     }
 
-    if (moreOpen) {
-        MoreSheet(
-            press = press,
-            connected = connected,
-            onKeyboard = {
-                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                moreOpen = false
-                typing = true
-            },
-            onDismiss = { moreOpen = false },
-        )
-    }
     if (typing) {
         TypeDialog(
             onSend = { text -> onType(text); typing = false },
@@ -437,43 +432,34 @@ private fun IconKey(
     }
 }
 
-// The "More" sheet that slides up from the bottom: Settings, Input, Keyboard,
-// the four color buttons, and the media keys.
-// ModalBottomSheet is still marked "experimental" in Material 3, so we must say we accept that (OptIn).
-@OptIn(ExperimentalMaterial3Api::class)
+// Settings, Input, Keyboard, the four color buttons, and the media keys, in three rows.
+// (The dimming comes from the Column around it in RemoteScreen.)
 @Composable
-private fun MoreSheet(
+private fun ExtraButtons(
     press: (RemoteKey) -> Unit,
     connected: Boolean,
     onKeyboard: () -> Unit,
-    onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = RemoteColors.Background) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 32.dp)
-                .alpha(if (connected) 1f else DIMMED),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
-        ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                LabeledKey(R.drawable.ic_settings, "Settings", connected) { press(RemoteKey.SETTINGS) }
-                LabeledKey(R.drawable.ic_input, "Input", connected) { press(RemoteKey.INPUT) }
-                LabeledKey(R.drawable.ic_keyboard, "Keyboard", connected, onKeyboard)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ColorKey("A", RemoteColors.Red, connected) { press(RemoteKey.RED) }
-                ColorKey("B", RemoteColors.Green, connected) { press(RemoteKey.GREEN) }
-                ColorKey("C", RemoteColors.Yellow, connected) { press(RemoteKey.YELLOW) }
-                ColorKey("D", RemoteColors.Blue, connected) { press(RemoteKey.BLUE) }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                IconKey(R.drawable.ic_fast_rewind, "Rewind", connected) { press(RemoteKey.REWIND) }
-                IconKey(R.drawable.ic_play_pause, "Play or pause", connected) { press(RemoteKey.PLAY_PAUSE) }
-                IconKey(R.drawable.ic_stop, "Stop", connected) { press(RemoteKey.STOP) }
-                IconKey(R.drawable.ic_fast_forward, "Fast forward", connected) { press(RemoteKey.FAST_FORWARD) }
-            }
+    Column(
+        Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(24.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            LabeledKey(R.drawable.ic_settings, "Settings", connected) { press(RemoteKey.SETTINGS) }
+            LabeledKey(R.drawable.ic_input, "Input", connected) { press(RemoteKey.INPUT) }
+            LabeledKey(R.drawable.ic_keyboard, "Keyboard", connected, onKeyboard)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ColorKey("A", RemoteColors.Red, connected) { press(RemoteKey.RED) }
+            ColorKey("B", RemoteColors.Green, connected) { press(RemoteKey.GREEN) }
+            ColorKey("C", RemoteColors.Yellow, connected) { press(RemoteKey.YELLOW) }
+            ColorKey("D", RemoteColors.Blue, connected) { press(RemoteKey.BLUE) }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            IconKey(R.drawable.ic_fast_rewind, "Rewind", connected) { press(RemoteKey.REWIND) }
+            IconKey(R.drawable.ic_play_pause, "Play or pause", connected) { press(RemoteKey.PLAY_PAUSE) }
+            IconKey(R.drawable.ic_stop, "Stop", connected) { press(RemoteKey.STOP) }
+            IconKey(R.drawable.ic_fast_forward, "Fast forward", connected) { press(RemoteKey.FAST_FORWARD) }
         }
     }
 }
@@ -535,7 +521,7 @@ private fun TypeDialog(onSend: (String) -> Unit, onDismiss: () -> Unit) {
 }
 
 // Lets Android Studio draw the screen in the Design view without running the app.
-@Preview(showBackground = true, backgroundColor = 0xFF101012, heightDp = 760)
+@Preview(showBackground = true, backgroundColor = 0xFF101012, heightDp = 1100)
 @Composable
 fun RemoteScreenPreview() {
     TVRemoteTheme {
