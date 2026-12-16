@@ -23,7 +23,7 @@ android {
         applicationId = "com.aheggy.tvremote"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
+        versionCode = 2
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -44,9 +44,11 @@ android {
         release {
             // Sign with the upload key when keystore.properties exists.
             if (signingFile.exists()) signingConfig = signingConfigs.getByName("release")
+            // R8 shrinks the release build. It must cover the whole app: the template's
+            // packageScope (only androidx/kotlin/kotlinx) made the app crash on start
+            // (IllegalAccessError in kotlin.sequences, see LESSONS.md).
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
         }
     }

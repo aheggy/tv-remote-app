@@ -119,7 +119,8 @@ Start with the brand Ahmed owns. If he owns none of the three, start with Google
 - [ ] Signed release build (AAB). Google Play Console account (one-time fee; check the current price, Ahmed pays).
       Signed AAB works (2026-12-16): upload key C:\Users\P\keys\tv-remote-upload.jks (alias upload, backed up by Ahmed),
       passwords in android/keystore.properties (git-ignored). Build: cd android, gradlew bundleRelease ->
-      app/build/outputs/bundle/release/app-release.aab. Raise versionCode for every upload. Not yet tested on the phone.
+      app/build/outputs/bundle/release/app-release.aab. Raise versionCode for every upload. Run the release build on the
+      phone first (v1 crashed on start from R8 packageScope, fixed in v2; see LESSONS.md).
       Play Console account created and fee paid by Ahmed (2026-12-16). Next: create the app, internal test, then
       closed test with 12+ testers for 14 days (new personal account rule) before production.
       Still to do for the listing: phone screenshots (2+; remote, saved TVs, found TVs, connection helper), later with the TV.
