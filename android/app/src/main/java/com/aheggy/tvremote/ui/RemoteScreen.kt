@@ -1,10 +1,10 @@
 package com.aheggy.tvremote.ui
 
 import android.view.HapticFeedbackConstants
-import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,7 +38,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -53,7 +56,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -67,6 +69,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.aheggy.tvremote.R
@@ -83,6 +86,9 @@ private const val REPEAT_EVERY_MS = 120L
 
 // How long Power must be held before it is sent.
 private const val POWER_HOLD_MS = 500
+
+// After a quick tap on Power, "HOLD" shows this long.
+private const val HOLD_HINT_MS = 1500L
 
 // Buttons look like this while there's no connection.
 private const val DIMMED = 0.35f
@@ -126,13 +132,6 @@ fun RemoteScreen(
     // Is the "Type on the TV" window open? Nothing opens it for now (Keyboard has no action yet).
     var typing by remember { mutableStateOf(false) }
 
-    // "Hold to turn off" hint, shown as a toast (Android's small message at the bottom).
-    val context = LocalContext.current
-    val showPowerHint = {
-        vibrate()
-        Toast.makeText(context, "Hold to turn off", Toast.LENGTH_SHORT).show()
-    }
-
     // The remote fills the height AppScreen gives it (one phone screen).
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -156,7 +155,7 @@ fun RemoteScreen(
             PowerButton(
                 enabled = connected,
                 onPower = { press(RemoteKey.POWER) },
-                onTooShort = showPowerHint,
+                onTooShort = { vibrate() },         // the button shakes and shows "HOLD" by itself
             )
         }
 
@@ -265,6 +264,7 @@ private fun TvNameAndStatus(name: String, connected: Boolean, onClick: () -> Uni
 
 // Red round Power button. It only sends after a 0.5 s hold, so a stray tap can't turn the TV off.
 // While held, a red ring around it fills up like a clock hand.
+// A quick tap sends nothing: the button shakes and shows "HOLD" for 1.5 s instead.
 @Composable
 private fun PowerButton(enabled: Boolean, onPower: () -> Unit, onTooShort: () -> Unit) {
     // Animatable: a number that can move smoothly from one value to another over time.
@@ -275,8 +275,40 @@ private fun PowerButton(enabled: Boolean, onPower: () -> Unit, onTooShort: () ->
     val currentOnPower by rememberUpdatedState(onPower)
     val currentOnTooShort by rememberUpdatedState(onTooShort)
 
+    // How far the button is pushed sideways right now, in dp (0 = in its place).
+    val shake = remember { Animatable(0f) }
+    // Counts quick taps. Each new tap starts the hint below again (and cancels the old one).
+    var quickTaps by remember { mutableIntStateOf(0) }
+    var showHold by remember { mutableStateOf(false) }   // "HOLD" instead of the icon?
+
+    // LaunchedEffect: runs this code in the background when quickTaps changes.
+    // If quickTaps changes again before it ends, the old run is stopped and a new one starts.
+    LaunchedEffect(quickTaps) {
+        if (quickTaps == 0) return@LaunchedEffect          // no tap yet (the screen just opened)
+        showHold = true
+        // keyframes: say exactly where the value should be at each moment: left, right, left... back to 0.
+        launch {
+            shake.animateTo(0f, keyframes {
+                durationMillis = 300
+                -8f at 40
+                8f at 90
+                -6f at 140
+                6f at 190
+                -3f at 240
+            })
+        }
+        delay(HOLD_HINT_MS)
+        showHold = false
+    }
+    val tooShort = {
+        currentOnTooShort()          // the short vibration
+        quickTaps++
+    }
+
     Box(
         Modifier
+            // offset: draw the button moved sideways by the shake amount (doesn't move other buttons).
+            .offset { IntOffset(shake.value.dp.roundToPx(), 0) }
             .size(POWER_SIZE)
             .alpha(dim(enabled))
             // drawBehind: draw freely (lines, arcs) behind this box's content.
@@ -304,7 +336,7 @@ private fun PowerButton(enabled: Boolean, onPower: () -> Unit, onTooShort: () ->
                         val lifted = tryAwaitRelease()      // true = finger lifted, false = slid away
                         if (!filling.isCompleted) {
                             filling.cancel()
-                            if (lifted) currentOnTooShort()
+                            if (lifted) tooShort()
                         }
                         ring.snapTo(0f)                     // empty the ring again
                     })
@@ -314,7 +346,7 @@ private fun PowerButton(enabled: Boolean, onPower: () -> Unit, onTooShort: () ->
             .semantics {
                 role = Role.Button
                 contentDescription = "Power. Hold to turn off."
-                onClick { currentOnTooShort(); true }
+                onClick { tooShort(); true }
                 onLongClick { currentOnPower(); true }
             },
         contentAlignment = Alignment.Center
@@ -323,7 +355,11 @@ private fun PowerButton(enabled: Boolean, onPower: () -> Unit, onTooShort: () ->
             Modifier.size(ROUND_KEY_SIZE).clip(CircleShape).background(RemoteColors.Power),
             contentAlignment = Alignment.Center
         ) {
-            Icon(painterResource(R.drawable.ic_power_settings_new), null, tint = RemoteColors.Icon, modifier = Modifier.size(28.dp))
+            if (showHold) {
+                Text("HOLD", color = RemoteColors.Icon, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            } else {
+                Icon(painterResource(R.drawable.ic_power_settings_new), null, tint = RemoteColors.Icon, modifier = Modifier.size(28.dp))
+            }
         }
     }
 }
