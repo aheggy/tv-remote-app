@@ -95,7 +95,8 @@ fun AppScreen(modifier: Modifier = Modifier, manager: TvManager = viewModel()) {
                 onClose = manager::closeFixer,
             )
             return@Column                                  // no remote while the fixer is open
-        } else {
+        } else if (state.tv == null || state.choosingTv || state.connection != Connection.Connected) {
+            // Once connected, the remote's top row shows the TV name and status, so the card hides.
             TvCard(
                 state = state,
                 onFindTvs = manager::findTvs,
@@ -110,8 +111,10 @@ fun AppScreen(modifier: Modifier = Modifier, manager: TvManager = viewModel()) {
             )
         }
         RemoteScreen(
+            tvName = state.tv?.let { displayName(it) } ?: "No TV yet",
+            connected = state.connection == Connection.Connected,
             onPress = manager::press,
-            enabled = state.connection == Connection.Connected,
+            onTvNameClick = manager::changeTv,
             onType = manager::typeText,
         )
     }

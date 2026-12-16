@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
 import com.aheggy.tvremote.ui.AppScreen
+import com.aheggy.tvremote.ui.theme.RemoteColors
 import com.aheggy.tvremote.ui.theme.TVRemoteTheme
 
 class MainActivity : ComponentActivity() {
@@ -20,8 +21,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            TVRemoteTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+            // Always dark: a remote is mostly used in a dim room.
+            TVRemoteTheme(darkTheme = true) {
+                Scaffold(modifier = Modifier.fillMaxSize(), containerColor = RemoteColors.Background) { innerPadding ->
                     // The TV card and the remote. The TV manager behind it picks the brand's driver.
                     AppScreen(modifier = Modifier.padding(innerPadding), manager = manager)
                 }

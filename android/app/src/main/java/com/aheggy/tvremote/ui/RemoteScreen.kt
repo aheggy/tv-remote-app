@@ -1,25 +1,35 @@
 package com.aheggy.tvremote.ui
 
 import android.view.HapticFeedbackConstants
+import android.widget.Toast
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,20 +41,33 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.aheggy.tvremote.R
 import com.aheggy.tvremote.tv.RemoteKey
+import com.aheggy.tvremote.ui.theme.RemoteColors
 import com.aheggy.tvremote.ui.theme.TVRemoteTheme
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -54,62 +77,111 @@ import kotlinx.coroutines.launch
 private const val REPEAT_START_MS = 400L
 private const val REPEAT_EVERY_MS = 120L
 
+// How long Power must be held before it is sent.
+private const val POWER_HOLD_MS = 500
+
+// Buttons look like this while there's no connection.
+private const val DIMMED = 0.35f
+
 // The whole remote. Buttons stay in fixed places so users always find them.
 // The screen doesn't know which TV brand it talks to: it hands each key to onPress (the TV manager).
-// enabled = false greys the buttons out while there is no connection.
-// onType: sends text typed in the "Type" window to the TV.
+// connected = false dims the buttons and makes them do nothing.
+// onTvNameClick: tapping the TV name opens "Change TV". onType: text typed in the keyboard window.
 @Composable
 fun RemoteScreen(
+    tvName: String,
+    connected: Boolean,
     onPress: (RemoteKey) -> Unit,
-    enabled: Boolean,
+    onTvNameClick: () -> Unit,
     modifier: Modifier = Modifier,
     onType: (String) -> Unit = {},
 ) {
     // A short, light vibration, the same one Android uses for on-screen keys. Needs no permission.
     val view = LocalView.current
     val press: (RemoteKey) -> Unit = { key ->
-        if (enabled) {
+        if (connected) {
             view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             onPress(key)
         }
     }
-    var typing by remember { mutableStateOf(false) }   // is the "Type on the TV" window open?
+    var moreOpen by remember { mutableStateOf(false) }   // is the "More" sheet open?
+    var typing by remember { mutableStateOf(false) }     // is the keyboard window open?
+
+    // "Hold to turn off" hint, shown as a toast (Android's small message at the bottom).
+    val context = LocalContext.current
+    val showPowerHint = {
+        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        Toast.makeText(context, "Hold to turn off", Toast.LENGTH_SHORT).show()
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        // Top row: power on the left; mute and keyboard on the right.
+        // 1. Top row: More | TV name + status | Power
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            RoundKey(
-                "Power", enabled, onClick = { press(RemoteKey.POWER) },
-                color = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError,
+            IconKey(R.drawable.ic_more_horiz, "More buttons", enabled = true, onClick = { moreOpen = true })
+            TvNameAndStatus(
+                tvName, connected, onClick = onTvNameClick,
+                modifier = Modifier.weight(1f),            // takes all the space between the two buttons
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                RoundKey("Mute", enabled, onClick = { press(RemoteKey.MUTE) })
-                RoundKey("Type", enabled, onClick = {
-                    view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                    typing = true
-                })
+            PowerButton(
+                enabled = connected,
+                onPower = { press(RemoteKey.POWER) },
+                onTooShort = showPowerHint,
+            )
+        }
+
+        // Everything below is dimmed when not connected. alpha = see-through-ness (1 = solid).
+        Column(
+            Modifier.alpha(if (connected) 1f else DIMMED),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(24.dp)
+        ) {
+            // 2. App buttons
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                AppButton("YouTube", R.drawable.ic_play_arrow, RemoteColors.Red, connected) { press(RemoteKey.YOUTUBE) }
+                AppButton("Netflix", R.drawable.ic_movie, Color.Black, connected) { press(RemoteKey.NETFLIX) }
+            }
+
+            // 3. D-pad
+            DPad(press, connected)
+
+            // 4. CH bar | Back, Home, Mute | VOL bar
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RockerBar("CH", RemoteKey.CHANNEL_UP, RemoteKey.CHANNEL_DOWN,
+                    R.drawable.ic_keyboard_arrow_up, R.drawable.ic_keyboard_arrow_down, press, connected)
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    IconKey(R.drawable.ic_arrow_back, "Back", connected) { press(RemoteKey.BACK) }
+                    IconKey(R.drawable.ic_home, "Home", connected) { press(RemoteKey.HOME) }
+                    IconKey(R.drawable.ic_volume_off, "Mute", connected) { press(RemoteKey.MUTE) }
+                }
+                RockerBar("VOL", RemoteKey.VOLUME_UP, RemoteKey.VOLUME_DOWN,
+                    R.drawable.ic_add, R.drawable.ic_remove, press, connected)
             }
         }
-
-        DPad(press, enabled)
-
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PillKey("Back", enabled) { press(RemoteKey.BACK) }
-            PillKey("Home", enabled) { press(RemoteKey.HOME) }
-            PillKey("Play/Pause", enabled) { press(RemoteKey.PLAY_PAUSE) }
-        }
-
-        VolumeRocker(press, enabled)
     }
 
+    if (moreOpen) {
+        MoreSheet(
+            press = press,
+            connected = connected,
+            onKeyboard = {
+                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                moreOpen = false
+                typing = true
+            },
+            onDismiss = { moreOpen = false },
+        )
+    }
     if (typing) {
         TypeDialog(
             onSend = { text -> onType(text); typing = false },
@@ -118,50 +190,184 @@ fun RemoteScreen(
     }
 }
 
+// "LG TV" with a green or red dot and the word Connected / Disconnected under it. Tap = Change TV.
+@Composable
+private fun TvNameAndStatus(name: String, connected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick, onClickLabel = "Change TV")
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            name, color = RemoteColors.Icon, style = MaterialTheme.typography.titleMedium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,   // long names end with "…"
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val dotColor = if (connected) RemoteColors.Connected else RemoteColors.Disconnected
+            Box(Modifier.size(8.dp).clip(CircleShape).background(dotColor))
+            Spacer(Modifier.width(6.dp))
+            Text(
+                if (connected) "Connected" else "Disconnected",
+                color = RemoteColors.Icon.copy(alpha = 0.7f), style = MaterialTheme.typography.labelMedium,
+            )
+        }
+    }
+}
+
+// Red round Power button. It only sends after a 0.5 s hold, so a stray tap can't turn the TV off.
+// While held, a red ring around it fills up like a clock hand.
+@Composable
+private fun PowerButton(enabled: Boolean, onPower: () -> Unit, onTooShort: () -> Unit) {
+    // Animatable: a number that can move smoothly from one value to another over time.
+    // Here it is how full the ring is: 0 = empty, 1 = full.
+    val ring = remember { Animatable(0f) }
+    // The gesture code below starts once; these always give it the newest values.
+    val currentEnabled by rememberUpdatedState(enabled)
+    val currentOnPower by rememberUpdatedState(onPower)
+    val currentOnTooShort by rememberUpdatedState(onTooShort)
+
+    Box(
+        Modifier
+            .size(60.dp)
+            .alpha(if (enabled) 1f else DIMMED)
+            // drawBehind: draw freely (lines, arcs) behind this box's content.
+            .drawBehind {
+                val stroke = 3.dp.toPx()
+                drawArc(
+                    color = RemoteColors.Power,
+                    startAngle = -90f,                      // start at 12 o'clock
+                    sweepAngle = 360f * ring.value,         // how much of the circle to draw
+                    useCenter = false,
+                    topLeft = Offset(stroke / 2, stroke / 2),
+                    size = Size(size.width - stroke, size.height - stroke),
+                    style = Stroke(width = stroke),
+                )
+            }
+            .pointerInput(Unit) {
+                coroutineScope {
+                    detectTapGestures(onPress = {
+                        if (!currentEnabled) return@detectTapGestures
+                        // Fill the ring over 0.5 s. If it gets full, send Power.
+                        val filling = launch {
+                            ring.animateTo(1f, tween(POWER_HOLD_MS, easing = LinearEasing))
+                            currentOnPower()
+                        }
+                        val lifted = tryAwaitRelease()      // true = finger lifted, false = slid away
+                        if (!filling.isCompleted) {
+                            filling.cancel()
+                            if (lifted) currentOnTooShort()
+                        }
+                        ring.snapTo(0f)                     // empty the ring again
+                    })
+                }
+            }
+            // For screen readers (TalkBack): double-tap shows the hint, double-tap-and-hold turns off.
+            .semantics {
+                role = Role.Button
+                contentDescription = "Power. Hold to turn off."
+                onClick { currentOnTooShort(); true }
+                onLongClick { currentOnPower(); true }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            Modifier.size(48.dp).clip(CircleShape).background(RemoteColors.Power),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(painterResource(R.drawable.ic_power_settings_new), null, tint = RemoteColors.Icon)
+        }
+    }
+}
+
+// A wide button that opens an app on the TV: a colored circle with an icon, then the app's name.
+// RowScope lets us use weight() so both buttons share the row equally.
+@Composable
+private fun RowScope.AppButton(
+    name: String,
+    @DrawableRes icon: Int,
+    circleColor: Color,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier
+            .weight(1f)
+            .height(56.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(RemoteColors.Key)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            Modifier.size(32.dp).clip(CircleShape).background(circleColor),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(painterResource(icon), null, tint = RemoteColors.Icon, modifier = Modifier.size(20.dp))
+        }
+        Text(name, color = RemoteColors.Icon, style = MaterialTheme.typography.titleSmall)
+    }
+}
+
 // The round arrow pad with a big OK in the middle. Arrows repeat while held.
 @Composable
 private fun DPad(press: (RemoteKey) -> Unit, enabled: Boolean) {
     Box(
         Modifier
-            .size(250.dp)
+            .size(240.dp)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(RemoteColors.Key)
     ) {
-        val arrow = Modifier.size(84.dp)
-        HoldKey("▲", "Up", RemoteKey.UP, press, enabled, arrow.align(Alignment.TopCenter))
-        HoldKey("◀", "Left", RemoteKey.LEFT, press, enabled, arrow.align(Alignment.CenterStart))
-        HoldKey("▶", "Right", RemoteKey.RIGHT, press, enabled, arrow.align(Alignment.CenterEnd))
-        HoldKey("▼", "Down", RemoteKey.DOWN, press, enabled, arrow.align(Alignment.BottomCenter))
-        Button(
-            onClick = { press(RemoteKey.OK) },
-            enabled = enabled,
-            shape = CircleShape,
-            contentPadding = PaddingValues(0.dp),
-            modifier = Modifier.size(96.dp).align(Alignment.Center),
+        val arrow = Modifier.size(80.dp)
+        HoldKey(R.drawable.ic_keyboard_arrow_up, "Up", RemoteKey.UP, press, enabled, arrow.align(Alignment.TopCenter))
+        HoldKey(R.drawable.ic_keyboard_arrow_left, "Left", RemoteKey.LEFT, press, enabled, arrow.align(Alignment.CenterStart))
+        HoldKey(R.drawable.ic_keyboard_arrow_right, "Right", RemoteKey.RIGHT, press, enabled, arrow.align(Alignment.CenterEnd))
+        HoldKey(R.drawable.ic_keyboard_arrow_down, "Down", RemoteKey.DOWN, press, enabled, arrow.align(Alignment.BottomCenter))
+        Box(
+            Modifier
+                .size(96.dp)
+                .align(Alignment.Center)
+                .clip(CircleShape)
+                .background(RemoteColors.KeyLight)
+                .clickable(enabled = enabled, onClickLabel = "OK") { press(RemoteKey.OK) },
+            contentAlignment = Alignment.Center
         ) {
-            Text("OK", style = MaterialTheme.typography.titleLarge)
+            Text("OK", color = RemoteColors.Icon, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
     }
 }
 
-// "−  Volume  +" in one long pill. Both ends repeat while held.
+// A tall bar: top key, label in the middle, bottom key. Used for CH and VOL. Both ends repeat while held.
 @Composable
-private fun VolumeRocker(press: (RemoteKey) -> Unit, enabled: Boolean) {
-    val pill = RoundedCornerShape(50)
-    Row(
-        Modifier.clip(pill).background(MaterialTheme.colorScheme.surfaceVariant),
-        verticalAlignment = Alignment.CenterVertically
+private fun RockerBar(
+    label: String,
+    upKey: RemoteKey,
+    downKey: RemoteKey,
+    @DrawableRes upIcon: Int,
+    @DrawableRes downIcon: Int,
+    press: (RemoteKey) -> Unit,
+    enabled: Boolean,
+) {
+    val bar = RoundedCornerShape(36.dp)
+    Column(
+        Modifier.width(72.dp).height(200.dp).clip(bar).background(RemoteColors.Key),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        HoldKey("−", "Volume down", RemoteKey.VOLUME_DOWN, press, enabled, Modifier.size(width = 88.dp, height = 64.dp), pill)
-        Text("Volume", style = MaterialTheme.typography.labelLarge, color = keyTextColor(enabled))
-        HoldKey("+", "Volume up", RemoteKey.VOLUME_UP, press, enabled, Modifier.size(width = 88.dp, height = 64.dp), pill)
+        // weight(1f): each key takes half of what's left after the label.
+        val half = Modifier.fillMaxWidth().weight(1f)
+        HoldKey(upIcon, "$label up", upKey, press, enabled, half, bar)
+        Text(label, color = RemoteColors.Icon.copy(alpha = 0.7f), style = MaterialTheme.typography.labelLarge)
+        HoldKey(downIcon, "$label down", downKey, press, enabled, half, bar)
     }
 }
 
 // A key that sends once when touched, then keeps sending while the finger stays down.
 @Composable
 private fun HoldKey(
-    label: String,
+    @DrawableRes icon: Int,
     description: String,          // what a screen reader (TalkBack) says
     key: RemoteKey,
     press: (RemoteKey) -> Unit,
@@ -177,7 +383,7 @@ private fun HoldKey(
     Box(
         modifier
             .clip(shape)
-            .background(if (pressed) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f) else Color.Transparent)
+            .background(if (pressed) Color.White.copy(alpha = 0.12f) else Color.Transparent)
             .pointerInput(key) {
                 coroutineScope {
                     detectTapGestures(onPress = {
@@ -205,47 +411,98 @@ private fun HoldKey(
             },
         contentAlignment = Alignment.Center
     ) {
-        Text(label, style = MaterialTheme.typography.headlineSmall, color = keyTextColor(enabled))
+        Icon(painterResource(icon), null, tint = RemoteColors.Icon, modifier = Modifier.size(32.dp))
     }
 }
 
+// A dark gray round button with a white icon (More, Back, Home, Mute, and the sheet's buttons).
 @Composable
-private fun keyTextColor(enabled: Boolean): Color {
-    val c = MaterialTheme.colorScheme.onSurfaceVariant
-    return if (enabled) c else c.copy(alpha = 0.38f)   // greyed out when not connected
-}
-
-// A small round button (Power, Mute, Type).
-@Composable
-private fun RoundKey(
-    label: String,
+private fun IconKey(
+    @DrawableRes icon: Int,
+    description: String,
     enabled: Boolean,
+    size: Dp = 56.dp,
     onClick: () -> Unit,
-    color: Color = MaterialTheme.colorScheme.secondaryContainer,
-    contentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
 ) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        shape = CircleShape,
-        contentPadding = PaddingValues(0.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = contentColor),
-        modifier = Modifier.size(64.dp),
+    Box(
+        Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(RemoteColors.Key)
+            .clickable(enabled = enabled, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center
     ) {
-        Text(label, style = MaterialTheme.typography.labelMedium)
+        Icon(painterResource(icon), null, tint = RemoteColors.Icon)
     }
 }
 
-// A wide rounded button (Back, Home, Play/Pause).
+// The "More" sheet that slides up from the bottom: Settings, Input, Keyboard,
+// the four color buttons, and the media keys.
+// ModalBottomSheet is still marked "experimental" in Material 3, so we must say we accept that (OptIn).
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PillKey(label: String, enabled: Boolean, onClick: () -> Unit) {
-    FilledTonalButton(
-        onClick = onClick,
-        enabled = enabled,
-        contentPadding = PaddingValues(horizontal = 8.dp),
-        modifier = Modifier.size(width = 104.dp, height = 52.dp),
+private fun MoreSheet(
+    press: (RemoteKey) -> Unit,
+    connected: Boolean,
+    onKeyboard: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = RemoteColors.Background) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 32.dp)
+                .alpha(if (connected) 1f else DIMMED),
+            verticalArrangement = Arrangement.spacedBy(24.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                LabeledKey(R.drawable.ic_settings, "Settings", connected) { press(RemoteKey.SETTINGS) }
+                LabeledKey(R.drawable.ic_input, "Input", connected) { press(RemoteKey.INPUT) }
+                LabeledKey(R.drawable.ic_keyboard, "Keyboard", connected, onKeyboard)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ColorKey("A", RemoteColors.Red, connected) { press(RemoteKey.RED) }
+                ColorKey("B", RemoteColors.Green, connected) { press(RemoteKey.GREEN) }
+                ColorKey("C", RemoteColors.Yellow, connected) { press(RemoteKey.YELLOW) }
+                ColorKey("D", RemoteColors.Blue, connected) { press(RemoteKey.BLUE) }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                IconKey(R.drawable.ic_fast_rewind, "Rewind", connected) { press(RemoteKey.REWIND) }
+                IconKey(R.drawable.ic_play_pause, "Play or pause", connected) { press(RemoteKey.PLAY_PAUSE) }
+                IconKey(R.drawable.ic_stop, "Stop", connected) { press(RemoteKey.STOP) }
+                IconKey(R.drawable.ic_fast_forward, "Fast forward", connected) { press(RemoteKey.FAST_FORWARD) }
+            }
+        }
+    }
+}
+
+// A round icon button with its name written under it.
+@Composable
+private fun LabeledKey(@DrawableRes icon: Int, label: String, enabled: Boolean, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        IconKey(icon, label, enabled, onClick = onClick)
+        Text(label, color = RemoteColors.Icon.copy(alpha = 0.7f), style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+// One of the four color buttons: a dark key with a colored bar and its letter.
+@Composable
+private fun RowScope.ColorKey(letter: String, color: Color, enabled: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .weight(1f)
+            .height(48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(RemoteColors.Key)
+            .clickable(enabled = enabled, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        Text(label, style = MaterialTheme.typography.labelLarge)
+        Text(letter, color = RemoteColors.Icon, style = MaterialTheme.typography.labelLarge)
+        Spacer(Modifier.height(4.dp))
+        Box(Modifier.width(24.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(color))
     }
 }
 
@@ -278,10 +535,12 @@ private fun TypeDialog(onSend: (String) -> Unit, onDismiss: () -> Unit) {
 }
 
 // Lets Android Studio draw the screen in the Design view without running the app.
-@Preview(showBackground = true)
+@Preview(showBackground = true, backgroundColor = 0xFF101012, heightDp = 760)
 @Composable
 fun RemoteScreenPreview() {
     TVRemoteTheme {
-        RemoteScreen(onPress = {}, enabled = true)
+        Box(Modifier.fillMaxSize().background(RemoteColors.Background).padding(16.dp)) {
+            RemoteScreen(tvName = "LG TV", connected = true, onPress = {}, onTvNameClick = {})
+        }
     }
 }

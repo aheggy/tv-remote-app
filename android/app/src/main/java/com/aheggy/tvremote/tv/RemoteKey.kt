@@ -15,4 +15,18 @@ enum class RemoteKey {
     BACK,
     HOME,
     PLAY_PAUSE,
+    // Added with the new remote (Phase 5):
+    CHANNEL_UP,
+    CHANNEL_DOWN,
+    SETTINGS,
+    INPUT,          // pick HDMI 1, HDMI 2, TV...
+    RED,            // the four color buttons, A B C D on our screen
+    GREEN,
+    YELLOW,
+    BLUE,
+    REWIND,
+    STOP,
+    FAST_FORWARD,
+    YOUTUBE,        // open the app on the TV
+    NETFLIX,
 }

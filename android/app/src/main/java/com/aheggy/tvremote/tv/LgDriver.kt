@@ -30,6 +30,8 @@ private sealed interface LgCommand {
     data class Ssap(val uri: String) : LgCommand
     // A button on the "pointer input" socket, like "UP" or "ENTER".
     data class Button(val name: String) : LgCommand
+    // Open an app on the TV by its webOS app id, like "netflix".
+    data class Launch(val appId: String) : LgCommand
 }
 
 // Talks to LG webOS TVs.
@@ -91,6 +93,7 @@ class LgDriver : TvDriver {
     override suspend fun sendKey(key: RemoteKey) {
         when (val command = commandFor(key)) {
             is LgCommand.Ssap -> request(command.uri)
+            is LgCommand.Launch -> request("ssap://system.launcher/launch", JSONObject().put("id", command.appId))
             is LgCommand.Button -> {
                 val socket = pointer ?: throw IOException("Not connected")
                 // The pointer socket uses plain text lines, not JSON. An empty line ends a message.
@@ -125,6 +128,22 @@ class LgDriver : TvDriver {
             playing = !playing
             LgCommand.Ssap(if (playing) "ssap://media.controls/play" else "ssap://media.controls/pause")
         }
+        RemoteKey.CHANNEL_UP -> LgCommand.Button("CHANNELUP")
+        RemoteKey.CHANNEL_DOWN -> LgCommand.Button("CHANNELDOWN")
+        RemoteKey.SETTINGS -> LgCommand.Button("MENU")
+        RemoteKey.INPUT -> LgCommand.Launch("com.webos.app.inputpicker")
+        RemoteKey.RED -> LgCommand.Button("RED")
+        RemoteKey.GREEN -> LgCommand.Button("GREEN")
+        RemoteKey.YELLOW -> LgCommand.Button("YELLOW")
+        RemoteKey.BLUE -> LgCommand.Button("BLUE")
+        RemoteKey.REWIND -> LgCommand.Ssap("ssap://media.controls/rewind")
+        RemoteKey.STOP -> {
+            playing = false                        // so the next Play/Pause press plays
+            LgCommand.Ssap("ssap://media.controls/stop")
+        }
+        RemoteKey.FAST_FORWARD -> LgCommand.Ssap("ssap://media.controls/fastForward")
+        RemoteKey.YOUTUBE -> LgCommand.Launch("youtube.leanback.v4")
+        RemoteKey.NETFLIX -> LgCommand.Launch("netflix")
     }
 
     // --- Pairing ---------------------------------------------------------------
