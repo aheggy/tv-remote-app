@@ -71,7 +71,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import com.aheggy.tvremote.R
 import com.aheggy.tvremote.tv.RemoteKey
@@ -108,15 +107,15 @@ private val POWER_SIZE = 64.dp
 // Width of the CH and VOL bars.
 private val BAR_WIDTH = 56.dp
 
-// Space between the rows under the D-pad.
+// Space between rows.
 private val GAP = 10.dp
 
 // The CH and VOL bars are never shorter than Back, Home and Mute stacked with small gaps.
 private val BAR_MIN_HEIGHT = ROUND_KEY_SIZE * 3 + 16.dp
 
-// Everything under the D-pad needs at least this much height:
-// gap + CH/VOL row + gap + media row + gap + color row (44 dp tap area).
-private val BOTTOM_MIN_HEIGHT = GAP + BAR_MIN_HEIGHT + GAP + ROUND_KEY_SIZE + GAP + TAP_SIZE
+// All rows except the D-pad need at least this much height:
+// top row + app row + CH/VOL row + media row + color row (44 dp tap area), and the 5 gaps between the 6 rows.
+private val OTHER_ROWS_MIN_HEIGHT = POWER_SIZE + ROUND_KEY_SIZE + BAR_MIN_HEIGHT + ROUND_KEY_SIZE + TAP_SIZE + GAP * 5
 
 // The D-pad never gets smaller than this, even on a short screen.
 private val DPAD_MIN_SIZE = 180.dp
@@ -147,46 +146,47 @@ fun RemoteScreen(
     var typing by remember { mutableStateOf(false) }
 
     // The remote fills the height AppScreen gives it (one phone screen).
-    // BoxWithConstraints tells us that height (maxHeight) and the width (maxWidth), so we can size the D-pad
-    // and keep it in the middle: the part above it and the part below it get the same height.
+    // BoxWithConstraints tells us that height (maxHeight) and the width (maxWidth), so we can size the D-pad.
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        // D-pad: 70% of the width, but smaller if the screen is short, so the parts below still fit.
-        val padSize = min(maxWidth * 0.7f, maxHeight - BOTTOM_MIN_HEIGHT * 2).coerceAtLeast(DPAD_MIN_SIZE)
-        // Half of what's left goes under the D-pad (never less than the bottom part needs);
-        // the rest goes above it. Equal halves = the OK circle sits in the middle of the screen.
-        val bottomHeight = max(BOTTOM_MIN_HEIGHT, (maxHeight - padSize) / 2)
+        // D-pad: 70% of the width, but smaller if the screen is short, so the other rows still fit.
+        val padSize = min(maxWidth * 0.7f, maxHeight - OTHER_ROWS_MIN_HEIGHT).coerceAtLeast(DPAD_MIN_SIZE)
 
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            // ---- Above the D-pad: top row and app row, spread evenly over the space above it.
-            Column(
-                Modifier.weight(1f).fillMaxWidth(),
-                verticalArrangement = Arrangement.SpaceEvenly
+        Column(
+            Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(GAP)
+        ) {
+            // 1. Top row: Input | TV name + status | Power
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                // 1. Top row: Input | TV name + status | Power
+                Box(Modifier.width(POWER_SIZE), contentAlignment = Alignment.CenterStart) {
+                    IconKey(R.drawable.ic_input, "Input", connected, Modifier.alpha(dim(connected))) {
+                        press(RemoteKey.INPUT)
+                    }
+                }
+                TvNameAndStatus(
+                    tvName, connected, onClick = onTvNameClick,
+                    modifier = Modifier.weight(1f),            // takes all the space between the two buttons
+                )
+                PowerButton(
+                    enabled = connected,
+                    onPower = { press(RemoteKey.POWER) },
+                    onTooShort = { vibrate() },         // the button shakes and shows "HOLD" by itself
+                )
+            }
+
+            // Everything below the top row is dimmed when not connected. alpha = see-through-ness (1 = solid).
+            // weight(1f): this part takes all the height left under the top row.
+            Column(
+                Modifier.weight(1f).fillMaxWidth().alpha(dim(connected)),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(GAP)
+            ) {
+                // 2. App row: Settings | YouTube | Netflix | Keyboard
                 Row(
                     Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(Modifier.width(POWER_SIZE), contentAlignment = Alignment.CenterStart) {
-                        IconKey(R.drawable.ic_input, "Input", connected, Modifier.alpha(dim(connected))) {
-                            press(RemoteKey.INPUT)
-                        }
-                    }
-                    TvNameAndStatus(
-                        tvName, connected, onClick = onTvNameClick,
-                        modifier = Modifier.weight(1f),            // takes all the space between the two buttons
-                    )
-                    PowerButton(
-                        enabled = connected,
-                        onPower = { press(RemoteKey.POWER) },
-                        onTooShort = { vibrate() },         // the button shakes and shows "HOLD" by itself
-                    )
-                }
-
-                // 2. App row: Settings | YouTube | Netflix | Keyboard
-                // alpha = see-through-ness (1 = solid): dimmed when not connected.
-                Row(
-                    Modifier.fillMaxWidth().alpha(dim(connected)),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -196,17 +196,10 @@ fun RemoteScreen(
                     // No action yet (Ahmed, 2026-12-16). To use the Type window again: `typing = true` here.
                     IconKey(R.drawable.ic_keyboard, "Keyboard", connected) { vibrate() }
                 }
-            }
 
-            // ---- 3. D-pad, in the middle of the screen.
-            DPad(press, connected, size = padSize, modifier = Modifier.alpha(dim(connected)))
-
-            // ---- Below the D-pad: CH/VOL row (takes the spare height), media row, color row.
-            Column(
-                Modifier.height(bottomHeight).fillMaxWidth().padding(top = GAP).alpha(dim(connected)),
-                verticalArrangement = Arrangement.spacedBy(GAP)
-            ) {
-                // 4. CH bar | Back, Home, Mute in one column | VOL bar. All as tall as the row.
+                // 3. CH bar | Back, Home, Mute in one column | VOL bar.
+                // weight(1f): this row takes all the spare height, which pushes the D-pad down to the thumb.
+                // The bars and the middle column are as tall as the row.
                 Row(
                     Modifier.weight(1f).fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -222,6 +215,9 @@ fun RemoteScreen(
                     RockerBar("VOL", RemoteKey.VOLUME_UP, RemoteKey.VOLUME_DOWN,
                         R.drawable.ic_add, R.drawable.ic_remove, press, connected)
                 }
+
+                // 4. D-pad, low on the screen where the thumb reaches.
+                DPad(press, connected, size = padSize)
 
                 // 5. Media row
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
