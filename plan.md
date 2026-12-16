@@ -122,6 +122,7 @@ Start with the brand Ahmed owns. If he owns none of the three, start with Google
       app/build/outputs/bundle/release/app-release.aab. Raise versionCode for every upload. Not yet tested on the phone.
       Play Console account created and fee paid by Ahmed (2026-12-16). Next: create the app, internal test, then
       closed test with 12+ testers for 14 days (new personal account rule) before production.
+      Still to do for the listing: phone screenshots (2+; remote, saved TVs, found TVs, connection helper), later with the TV.
 - [ ] Internal testing → closed testing (Google's tester rules for new accounts) → public release.
 - **Done when:** the app is live on Google Play.
 
