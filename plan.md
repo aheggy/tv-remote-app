@@ -109,6 +109,8 @@ Start with the brand Ahmed owns. If he owns none of the three, start with Google
       Store PNG android/store/play-icon-512.png: run tools/make-play-icon.ps1 again after any icon change
       (it reads the icon files, needs Edge). App name still "TV Remote": decide before launch.
 - [ ] Short privacy policy: the app only talks to TVs on the home network, nothing leaves the phone.
+      Written 2026-12-16: docs/privacy-policy.md. To do: fill in [DEVELOPER NAME] and [CONTACT EMAIL], decide on
+      Android backup (on now, so the policy mentions it), put it at a public URL for Play Console (e.g. GitHub Pages).
 - [ ] Signed release build (AAB). Google Play Console account (one-time fee; check the current price, Ahmed pays).
 - [ ] Internal testing → closed testing (Google's tester rules for new accounts) → public release.
 - **Done when:** the app is live on Google Play.
