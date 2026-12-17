@@ -632,9 +632,8 @@ From `plan.md`, `LESSONS.md` and the code:
 - Phone screenshots for the listing (remote, saved TVs, found TVs, connection helper), later with the TV.
 
 **More brands (Phase 3 and 4):**
-- Samsung driver (secure WebSocket on 8002, token, `KEY_` names) and SSDP search for Samsung.
-- Google TV driver (Android TV Remote v2, TLS + protobuf, pairing code) and mDNS search with `NsdManager`.
-- Wake-on-LAN to turn Samsung / LG on (today Power can only turn the LG **off**).
+- Samsung and Google TV drivers: written 2026-12-17, to compile and test on real TVs.
+- Wake-on-LAN for LG (needs the LG's MAC; Samsung has it now).
 - Only add a brand Ahmed can test on a real TV.
 
 **iPhone (Phase 7 and 8):** a SwiftUI app in `ios/`, the same design (`TvDriver` protocol, `RemoteKey`, `SavedTv`),
@@ -724,20 +723,35 @@ Newest at the bottom. Each entry: what changed, why, key files, problems and fix
   - Typos and spacing in `parseSsdpReply` (`SsdpScanner.kt`). No behavior change.
   - Not built here (no Android SDK in this session): build and run the unit tests in Android Studio.
 
-- **2026-12-17 (work in progress, NOT compiled yet)** Google TV / Android TV and Samsung support, next to LG:
+- **2026-12-17 (not compiled yet)** Google TV / Android TV and Samsung support, next to LG (versionCode 6):
   - Why: Ahmed asked for both brands (Sony, TCL, Philips, Hisense, Chromecast with Google TV; Samsung Tizen 2016+).
   - Shape: the existing `TvDriver` interface is the common "controller" (connect, sendKey incl. Power/YouTube/Netflix,
     sendText, disconnect, drop listener). New drivers: `tv/androidtv/AndroidTvDriver.kt` (TLS + protobuf, pairing code
     on 6467, control on 6466, certificate in the Android Keystore) and `tv/SamsungDriver.kt` (wss 8002, Allow popup,
     token). `TvManager.driverFor` picks by the saved brand. The remote screen design is unchanged.
   - Finding TVs: `TvScanner` runs SSDP (LG + Samsung, Samsung confirmed at `http://IP:8001/api/v2/`) and mDNS
-    (`MdnsScanner`, `_androidtvremote2._tcp`) together. Typed IPs: `BrandProbe.detectBrand`.
-  - Power on: Samsung with a saved MAC gets Wake-on-LAN (`WakeOnLan.kt`) when Power is tapped while not connected.
-  - New UI around the remote: "Type the code shown on your TV" dialog, brand-specific status, short notices,
-    TV names in the found list, Samsung and Google TV tips in the fixer; Keyboard button opens the Type window.
-  - Studied: androidtvremote2 (Apache-2.0) for the Android TV protocol; samsungtvws (LGPL-3.0) only for facts, no code.
-  - Not done yet: compile + unit tests (no Android SDK in this cloud session), learning notes in `docs/learning/`,
-    versionCode, release bundle, plan.md ticks. Next session: build in Android Studio and fix any compile errors.
+    (`MdnsScanner`, `_androidtvremote2._tcp`) together. Typed IPs in the fixer: `BrandProbe.detectBrand`.
+  - Power on: a Samsung with a saved MAC gets Wake-on-LAN (`WakeOnLan.kt`) when Power is tapped while not connected.
+  - Around the remote: "Type the code shown on your TV" dialog, brand-specific status ("Press Allow on your TV"),
+    plain-word errors ("TV not found on Wi-Fi", "TV is off", "Code was wrong, try again"), short notices (Toast),
+    TV names in the found list, Samsung and Google TV tips in the fixer. The Keyboard button opens the Type window.
+  - Shared: `LocalTls.kt` (accept a TV's self-signed certificate for its local IP only), now also used by `LgDriver`.
+  - Protobuf: a ~100-line reader/writer (`Proto.kt`) instead of the protobuf library and its Gradle plugin.
+  - Studied: androidtvremote2 (Apache-2.0) for the Android TV protocol; samsungtvws (LGPL-3.0) only for facts.
+    Credits in `THIRD-PARTY-NOTICES.md`.
+  - Tests: `ProtoTest`, `PairingSecretTest` (checked against the Python formula), `WakeOnLanTest`, `SamsungTest`,
+    `MdnsFoundTest`, a Samsung case in `SsdpReplyTest`.
+  - Problem: the cloud session had no Android SDK, so none of this was compiled or run. Ahmed builds it in Android Studio.
+  - New concepts: TLS client certificates, Android Keystore key pairs, protobuf, mDNS, Wake-on-LAN
+    (`docs/learning/android-tv-pairing.md`, `docs/learning/samsung-pairing.md`).
+
+**How to test without these TVs at home:**
+- Google TV: a Chromecast with Google TV or a Google TV Streamer, or any cheap Google TV stick (check the price
+  first), on any TV's HDMI. A friend's Sony, TCL, Philips or Hisense with Google TV works the same.
+- Samsung: a friend's or family member's Samsung (2016 or newer), or a store demo TV only if staff allow it.
+  Tap Power while it's off only after turning on "Power on with mobile" in its settings.
+- Check: it shows in the list with its name → pair (code / Allow) → every button → close and reopen the app
+  (no new code / popup) → turn the TV off and on → Keyboard in a YouTube search box.
 
 ---
 

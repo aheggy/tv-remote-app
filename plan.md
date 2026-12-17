@@ -17,8 +17,17 @@ Tick a box `[x]` when the step works on a real phone and TV, and commit.
 - 2026-12-15: Ahmed: build each step fully and explain afterwards (no TODO parts for him to type). Still small steps, explain new terms, and pause for him to run it.
 - 2026-12-16: Ahmed: code walkthrough and learning sessions wait until after the Google Play launch. TV tests of the new remote also later.
 - 2026-12-16: App name "Steady Remote" (says it connects every time). Web search found no app with that name; not a trademark check.
+- 2026-12-17: Ahmed asked for Google TV / Android TV and Samsung now, next to LG, even without those TVs at home
+  (test with a Google TV stick or a friend's TV). The existing `TvDriver` is the common controller interface.
+  Protobuf: our own small reader/writer (`Proto.kt`) instead of the protobuf library. Studied androidtvremote2
+  (Apache-2.0); samsungtvws (LGPL-3.0) for facts only. One versionCode bump (6) for both brands: one release.
 
 ## Next session starts here
+-1. (2026-12-17) Google TV and Samsung drivers are written but were NEVER COMPILED (the cloud session had no Android SDK).
+   First: Ahmed builds in Android Studio (Build → Make Project), runs the unit tests (`gradlew test`), and pastes any
+   errors. Then tries a Google TV / Samsung if he can borrow one (see "How to test" in BUILD-STORY.md), and LG again
+   to check nothing broke (the scan, the fixer and the TLS helper changed). Then `gradlew bundleRelease` (versionCode 6).
+   Notes on how the pairing works: docs/learning/android-tv-pairing.md and samsung-pairing.md.
 0. (2026-12-15) SSDP scan + "TVs on your Wi-Fi" list are written and run on the phone (away from the TV).
    First: Ahmed tests at home: "Change TV" → the LG shows in the list → tap → remote works with no new pairing.
    If it works, tick Phase 3 step 1. The "new IP" reconnect (Phase 2 last step) is also written (`findMovedTv`):
@@ -83,16 +92,20 @@ Start with the brand Ahmed owns. If he owns none of the three, start with Google
 
 ## Phase 3: Find TVs on Wi-Fi
 - [ ] SSDP search for Samsung and LG (with `MulticastLock` and `CHANGE_WIFI_MULTICAST_STATE`).
-- [ ] mDNS search for Google TV with `NsdManager` (`_androidtvremote2._tcp`).
+- [ ] mDNS search for Google TV with `NsdManager` (`_androidtvremote2._tcp`). Written 2026-12-17 (`MdnsScanner`), untested.
+      Samsung SSDP added too (`urn:samsung.com:device:RemoteControlReceiver:1`, confirmed at :8001/api/v2/).
 - [ ] List of found TVs with their names; tap to pair and save. (Typing the IP is not on this screen; it lives in the connection fixer, Phase 5.)
 - **Done when:** the TV shows up in the list within a few seconds.
 
 ## Phase 4: The other two brands
-- [ ] Samsung driver (WSS 8002, token, `KEY_` names, self-signed cert for local IP only).
+- [ ] Samsung driver (WSS 8002, token, `KEY_` names, self-signed cert for local IP only). Written 2026-12-17, not compiled.
 - [ ] LG driver (WebSocket 3000/3001, client key, pointer socket for arrows and OK).
 - [ ] Google TV driver (Remote v2: pair on 6467 with the on-screen code, control on 6466, saved client certificate).
+      Written 2026-12-17 (`tv/androidtv/`), not compiled.
       (Skip whichever one was done in Phase 1.)
 - [ ] Typing text where the TV supports it. Power on with Wake-on-LAN for Samsung and LG.
+      2026-12-17: Keyboard button opens the Type window again (all three brands). Wake-on-LAN written for Samsung
+      (saved MAC); LG has no MAC yet.
 - **Done when:** each brand Ahmed can test pairs once and works every time the app opens.
 
 ## Phase 5: Mixed home + connection fixer + polish

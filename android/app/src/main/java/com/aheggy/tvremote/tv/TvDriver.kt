@@ -38,6 +38,4 @@ class TypingNotSupportedException(message: String) : Exception(message)
 // How a driver asks the person for the code the TV shows while pairing (Google TV).
 // `wrongBefore` = the last code was wrong, so the dialog says "Code was wrong, try again".
 // Returns the typed code, or null if the person cancelled.
-fun interface PairingCodeAsker {
-    suspend fun ask(wrongBefore: Boolean): String?
-}
+typealias PairingCodeAsker = suspend (wrongBefore: Boolean) -> String?

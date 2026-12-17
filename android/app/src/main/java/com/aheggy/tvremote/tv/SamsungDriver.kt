@@ -141,9 +141,9 @@ class SamsungDriver : TvDriver {
             RemoteKey.YOUTUBE -> openApp(YOUTUBE_APP)
             RemoteKey.NETFLIX -> openApp(NETFLIX_APP)
             else -> {
+                val name = samsungKeyFor(key, playing) ?: return   // playing → pause, paused → play
                 if (key == RemoteKey.PLAY_PAUSE) playing = !playing
                 if (key == RemoteKey.STOP) playing = false      // so the next Play/Pause press plays
-                val name = samsungKeyFor(key, !playing) ?: return
                 send(
                     JSONObject().put("method", "ms.remote.control").put(
                         "params", JSONObject()

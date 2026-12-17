@@ -162,7 +162,7 @@ class AndroidTvDriver(private val askCode: PairingCodeAsker) : TvDriver {
                 // Ask until the code passes its own check (the first 2 characters check the rest).
                 var secret: ByteArray? = null
                 while (secret == null) {
-                    val typed = askCode.ask(wrongBefore)
+                    val typed = askCode(wrongBefore)
                         ?: throw TvRefusedException("Pairing was cancelled. Tap Try again to get a new code on the TV.")
                     secret = pairingSecret(ours, theirs, cleanPairingCode(typed))
                     if (secret == null) wrongBefore = true     // mistyped: the TV still shows the same code

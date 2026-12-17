@@ -252,7 +252,7 @@ class TvManager(app: Application) : AndroidViewModel(app) {
 
     // Google TV shows a code; the driver waits here until the person types it (or cancels).
     private var codeAnswer: CompletableDeferred<String?>? = null
-    private val codeAsker = PairingCodeAsker { wrongBefore ->
+    private val codeAsker: PairingCodeAsker = { wrongBefore ->
         val answer = CompletableDeferred<String?>()
         codeAnswer = answer
         _state.update { it.copy(codeRequest = CodeRequest(wrongBefore)) }
