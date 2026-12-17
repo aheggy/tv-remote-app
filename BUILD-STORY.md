@@ -313,7 +313,7 @@ The remote was redesigned many times, each time from Ahmed's feedback:
   with gaps), one icon size and one label style, previews for small, normal and large phones.
 - `d9e0ae6` Plan: walkthrough and learning sessions wait until after the Play launch.
 
-**Key file:** `ui/RemoteScreen.kt` (functions `remoteSizes`, `DPad`, `ArrowShape`, `PowerButton`, `HoldKey`).
+**Key file:** `ui/RemoteScreen.kt` (functions `DPad`, `ArrowShape`, `PowerButton`, `HoldKey`).
 
 ### Phase G: App icon (2026-12-16)
 
@@ -355,15 +355,18 @@ The remote was redesigned many times, each time from Ahmed's feedback:
 - `8ffb07a` **v4 (versionCode 4), "Final design v2".** Always full brightness (no dimming; with no TV, a tap opens
   the TV list). Colors: background `#121214`, keys `#2A2A2E`, white icons, solid red Power. Icons 26 dp, labels 16 sp.
 
-### Phase K: Design v3, rounded squares (2026-12-17, not committed yet)
+### Phase K: Design v3, rounded squares (2026-12-17)
 
-In the working folder, **not yet committed**, waiting for Ahmed to test on his phone and TV:
+Committed together on 2026-12-17 (Ahmed asked to commit before his test on the TV); still to try on his phone and TV:
 - Every small button and Power are rounded squares (14 dp corners); the Power hold ring follows that shape.
 - A small `>` after the TV name; the TV sheet shows saved TVs with an online dot, brand and a check on the
   current one, plus an "Add TV" row that opens the found-TVs list.
 - YouTube/Netflix pills with equal width and plain white icons; Back/Home/Mute as three wide keys between CH and VOL.
 - D-pad: a wide rounded rectangle (1.5 times wider than tall), cut on its diagonals into 4 arrow keys; a wide OK.
 - Icons redrawn with the exact Material "Filled" shapes (still vector files, no icon library).
+- Media and A–D rows span the full width (4 equal keys, 56 dp tall); YouTube/Netflix labels 16 sp Bold.
+- One scale for every phone: all sizes in `RemoteDimens` (the 411 dp reference phone), times one scale factor.
+- Even gaps: a flexible `Gap()` (Spacer with weight 1f, at least 8 dp) between all six sections and below the last.
 
 ### New brands
 
@@ -385,9 +388,10 @@ Each concept: a short beginner explanation, then where it lives. Paths start at
    `Modifier.weight(1f)` means "take a fair share of the space left". → `ui/RemoteScreen.kt`, `RemoteScreen()`
    (the six rows) and `AppButton()` (the two equal pills).
 
-3. **BoxWithConstraints (sizing from the real screen).** A Box that tells its content how much room it really has.
-   The remote uses it to pick key sizes so it fits small and big phones without scrolling.
-   → `ui/RemoteScreen.kt`, `RemoteScreen()` and `remoteSizes()` / `sizesFor()`.
+3. **BoxWithConstraints and one scale factor.** A Box that tells its content how much room it really has. The remote
+   was designed on a 411 dp phone; every size lives in one `RemoteDimens` and is multiplied by one number (the scale),
+   so the remote looks the same on every phone, just bigger or smaller. → `ui/RemoteScreen.kt`, `RemoteDimens`,
+   `remoteLayout()`, `RemoteScreen()`.
 
 4. **State in Compose: `remember` and `mutableStateOf`.** A value the screen keeps between redraws; changing it
    redraws the screen. → `ui/RemoteScreen.kt`, `PowerButton()` (`showHold`, `quickTaps`) and `HoldKey()` (`pressed`).
@@ -560,9 +564,9 @@ Easiest first. Each lesson: goal, files, what to look for, quiz (answers at the 
 
 ### Lesson 11: Gestures, animation and custom shapes
 - **Goal:** read the hardest UI code.
-- **Open:** `ui/RemoteScreen.kt`: `HoldKey`, `PowerButton`, `ArrowShape`, `remoteSizes`.
+- **Open:** `ui/RemoteScreen.kt`: `HoldKey`, `PowerButton`, `ArrowShape`, `RemoteDimens`, `remoteLayout`.
 - **Look for:** `detectTapGestures(onPress)`, `tryAwaitRelease()`, `Animatable`, `keyframes`, `Path.combine`,
-  how sizes shrink step by step on short screens.
+  how one scale factor sizes everything, and what happens on very short screens.
 - **Quiz:** Q11.1, Q11.2.
 
 ### Lesson 12: Release build and Google Play
@@ -615,7 +619,7 @@ on the Mac use `./gradlew`.
 From `plan.md`, `LESSONS.md` and the code:
 
 **Waiting for a test on the real TV:**
-- Design v3 (rounded squares, new TV sheet): built, not committed, not yet tried on Ahmed's phone and TV.
+- Design v3 (rounded squares, new TV sheet, one scale for every phone): committed, not yet tried on Ahmed's phone and TV.
 - Found-TVs list, new-IP reconnect, the connection fixer, saved-TVs list, auto-reconnect: written; plan.md boxes
   for these are still unticked until they are tried on the TV.
 - New LG key mappings not yet tried on the TV: CHANNELUP/DOWN, MENU (Settings), Input picker, RED to BLUE,
@@ -658,11 +662,55 @@ Newest at the bottom. Each entry: what changed, why, key files, problems and fix
 - **2026-12-17** Added this file, `BUILD-STORY.md`, and the "BUILD-STORY.md rule" in `CLAUDE.md`.
   - State today: versionCode 4 committed. Lint: 0 errors, 16 warnings.
   - Design v3 (rounded squares, new TV sheet, wide D-pad, Material Filled icons) is built and checked in the previews
-    on the emulator, but **not committed yet**: waiting for Ahmed's test on his phone and TV.
+    on the emulator. Committed with the fixes below; still to try on Ahmed's phone and TV.
   - Problem found while checking previews: on a small phone (360 dp) "YouTube" was cut to "YouTu…". Fix: the pill
     text shrinks a little (14 sp down to 11 sp) only when it doesn't fit.
   - Key files: `BUILD-STORY.md`, `CLAUDE.md` (and, uncommitted, `ui/RemoteScreen.kt`, `ui/AppScreen.kt`,
     `ui/SavedTvList.kt`, `res/drawable/ic_*.xml`).
+- **2026-12-17 (later, part of design v3)** Small remote fix from Ahmed:
+  - Media row and A–D row now span the full width: 4 keys share each row (`weight(1f)`), 56 dp tall, 8 dp apart,
+    so their outer edges line up with the bars and the top row. 8 dp between the two rows.
+  - YouTube / Netflix labels: 16 sp Bold. If "YouTube" doesn't fit, both pills use 8 dp padding and a 6 dp icon gap
+    (measured once with `rememberTextMeasurer`, so both pills always match).
+  - `remoteSizes` / `sizesFor` updated: the two bottom rows are now a fixed 56 + 8 + 56 dp, with one row gap fewer.
+  - Problem: on a 360 dp phone "YouTube" at 16 sp Bold still shows as "YouTu…" even with the tight padding
+    (about 62 dp of room, the word needs about 67 dp). Solved by the next entry: text now scales and fits.
+  - New concept: measuring text before drawing it (`rememberTextMeasurer`, in `RemoteScreen()`).
+  - Key file: `ui/RemoteScreen.kt` (`RemoteScreen`, `AppButton`, `sizesFor`).
+
+- **2026-12-17 (later, part of design v3)** The layout is FINAL; make it look the same on every phone:
+  - Why: on other screen sizes the old code moved sizes around (keys 44-64 dp, D-pad and bars took leftovers), so the
+    remote looked a little different on each phone.
+  - What: every size is now in one `RemoteDimens` data class, with the values of the reference phone (411 x 891 dp,
+    remote area 411 x 819 dp). `remoteLayout()` works out one scale = smaller of width / 411 and height / 819,
+    kept between 0.75 and 1.3, and multiplies every dp and sp by it. Width is capped at 480 dp on tablets (centered).
+    Extra height on taller phones goes evenly into the six spaces above, between and below the rows.
+  - Text: `FitText` keeps every label on one line; with a big font size setting it shrinks instead of wrapping.
+  - Tap targets: keys never smaller than 44 dp.
+  - Problem: a 320 x 640 phone has only 568 dp of room, but the remote at the smallest scale with 44 dp keys needs
+    about 620 dp. Fix: on such short screens the gaps and then the D-pad shrink, so nothing is cut off (changed again below).
+    That phone looks slightly tighter than the others.
+  - The remote now makes its own side padding (scaled); `AppScreen` pads only the permission card and the fixer.
+  - Previews: 320x640, 411x891 (reference), 430x932, 360x800, 600x960 tablet.
+  - Key files: `ui/RemoteScreen.kt` (`RemoteDimens`, `remoteLayout`, `FitText`), `ui/AppScreen.kt`.
+
+- **2026-12-17 (later, part of design v3)** Three last fixes on the final layout, then design v3 committed and pushed:
+  - **Bottom rows full width everywhere.** The media row and the A-D row were one `Column` with their own small gap,
+    and on short phones the D-pad shrank in width too, so the rows did not line up with it. Now each is its own
+    `Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap))` with four `weight(1f)` keys,
+    inside the same side padding as every other row. Only the key height scales.
+  - **Even vertical spacing.** The column no longer uses `spacedBy(rowGap)` plus top/bottom padding. Between every two
+    sections, and below the last one, there is a `Gap()` = `Spacer(Modifier.weight(1f))`. The six gaps share the
+    leftover height equally; no section stretches. `remoteLayout()` makes sure each gap gets at least 8 dp: on a
+    very short screen (320 x 640) the CH/VOL block gives up height first, then the D-pad gets a little shorter
+    but keeps its full width, so its edges still line up. `rowGap`, `bottomRowsGap` and `edgeGap` are gone.
+  - **YouTube / Netflix never cut off.** The label shrinks step by step down to 12 sp, with no "…". On a 320 dp phone
+    with 130% font size even 12 sp did not fit ("YouTub"), so in that case the pill's side padding also gets
+    smaller (down to 2 dp), measured with `rememberTextMeasurer` (new small class `PillLook`).
+  - Previews: added "Small phone 320x640, font 130%". Checked on the emulator: 320x640, 360x800, 411x891,
+    430x932, 600x960, 480x1000 (large), 411x914 (normal) and 320x640 at font 130%.
+  - New concept: `Spacer(Modifier.weight(1f))` shares free space, like springs between the sections.
+  - Key file: `ui/RemoteScreen.kt` (`RemoteScreen`, `remoteLayout`, `Gap`, `FitText`, `AppButton`, `PillLook`).
 
 ---
 
@@ -687,7 +735,7 @@ Newest at the bottom. Each entry: what changed, why, key files, problems and fix
 
 **Lesson 4**
 - Q4.1 *What makes YouTube and Netflix exactly the same width?* Both have `Modifier.weight(1f)` in the same `Row`.
-- Q4.2 *Why is the remote inside `BoxWithConstraints`?* To know the real width and height and size every key from it,
+- Q4.2 *Why is the remote inside `BoxWithConstraints`?* To know the real width and height, work out one scale from them, and size every key with it,
   so the remote fits without scrolling.
 - Q4.3 *What are `@Preview` functions for?* To see the screen in Android Studio without running the app.
 

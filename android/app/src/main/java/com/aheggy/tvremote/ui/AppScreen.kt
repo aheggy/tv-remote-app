@@ -48,9 +48,10 @@ import com.aheggy.tvremote.TvManager
 import com.aheggy.tvremote.UiState
 import com.aheggy.tvremote.tv.FoundTv
 import com.aheggy.tvremote.tv.SavedTv
+import com.aheggy.tvremote.tv.isSameTvAs
 import com.aheggy.tvremote.tv.isSaved
 
-// Space around the screen's edge.
+// Space around the edge of the permission card and the fixer. (The remote scales its own padding.)
 private val SCREEN_PADDING = 16.dp
 
 // Android 17 (API 37) asks the user before an app may reach devices on the home network.
@@ -81,7 +82,7 @@ fun AppScreen(modifier: Modifier = Modifier, manager: TvManager = viewModel()) {
         if (hasPermission) manager.start()
     }
 
-    Box(modifier.fillMaxSize().padding(SCREEN_PADDING)) {
+    Box(modifier.fillMaxSize()) {
         when {
             !hasPermission -> ScrollingPage {
                 PermissionCard(
@@ -154,7 +155,7 @@ private fun tvName(tv: SavedTv): String = tv.name.ifBlank { "My TV" }
 @Composable
 private fun ScrollingPage(content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(SCREEN_PADDING),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
@@ -216,24 +217,34 @@ private fun TvListSheet(
                 Spacer(Modifier.height(8.dp))
             }
             val hasSaved = state.savedTvs.isNotEmpty()
-            if (hasSaved) {
+            // Two pages in one sheet: "Your TVs" and "Add TV" (TVs found on the Wi-Fi).
+            // With no saved TV yet (first launch), go straight to "Add TV".
+            var adding by remember { mutableStateOf(false) }
+            if (hasSaved && !adding) {
                 SavedTvList(
                     saved = state.savedTvs,
                     current = tv,
-                    onPick = onPickSaved,
+                    // Online: the TV we're connected to, or one the last Wi-Fi scan saw.
+                    isOnline = { saved ->
+                        (tv?.isSameTvAs(saved) == true && c == Connection.Connected) ||
+                            state.foundTvs.any { it.isSaved(listOf(saved)) }
+                    },
+                    onPick = onPickSaved,              // disconnects the current TV and connects this one
                     onRename = onRenameTv,
                     onDelete = onDeleteTv,
+                    onAddTv = { adding = true; onFindTvs() },
                 )
-                Spacer(Modifier.height(8.dp))
+            } else {
+                if (hasSaved) TextButton(onClick = { adding = false }) { Text("‹ Your TVs") }
+                FoundTvList(
+                    title = if (hasSaved) "Add a TV on your Wi-Fi" else "TVs on your Wi-Fi",
+                    found = state.foundTvs.filterNot { it.isSaved(state.savedTvs) },  // saved ones are on the other page
+                    state = state,
+                    onFindTvs = onFindTvs,
+                    onPick = onPickFound,
+                    onOpenFixer = onOpenFixer,
+                )
             }
-            FoundTvList(
-                title = if (hasSaved) "Other TVs on your Wi-Fi" else "TVs on your Wi-Fi",
-                found = state.foundTvs.filterNot { it.isSaved(state.savedTvs) },  // saved ones are listed above
-                state = state,
-                onFindTvs = onFindTvs,
-                onPick = onPickFound,
-                onOpenFixer = onOpenFixer,
-            )
         }
     }
 }

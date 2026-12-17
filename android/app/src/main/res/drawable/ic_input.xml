@@ -1,4 +1,4 @@
-<!-- The standard Material "Input" icon (same shape as Icons.AutoMirrored.Outlined.Input):
+<!-- The standard Material "Input" icon (same shape as Icons.Filled.Input):
      an arrow pointing INTO the box. Never mirrored, so it looks the same in every language. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
