@@ -87,17 +87,18 @@ private fun searchMessage(target: String) =
 // Reads one answer. Returns the TV if it's an LG TV on the home network, or null if not.
 // `reply` is the text the device sent back, `fromIp` is the address it came from.
 fun parseSsdpReply(reply: String, fromIp: String): FoundTv? {
-    // Step 1: split the answer iinto lines
+    // Step 1: split the answer into lines
     val lines = reply.lines()
 
-    // Step 2: helper that finds a headr like "ST" and gives back its value
+    // Step 2: helper that finds a header like "ST" and gives back its value
     fun header(name: String): String? =
         lines.firstOrNull { it.startsWith("$name:", ignoreCase = true) }
             ?.substringAfter(":")
             ?.trim()
+
     // Step 3: is this an LG TV?
-    val st = header("ST")?: return null
-    if(!st.equals(LG_SEARCH_TARGET, ignoreCase = true)) return null
+    val st = header("ST") ?: return null
+    if (!st.equals(LG_SEARCH_TARGET, ignoreCase = true)) return null
 
     // Step 4: take the ID between "uuid:" and "::"
     val usn = header("USN") ?: return null
@@ -109,5 +110,4 @@ fun parseSsdpReply(reply: String, fromIp: String): FoundTv? {
 
     // Step 6: we found one
     return FoundTv(fromIp, id, TvBrand.LG)
-
 }

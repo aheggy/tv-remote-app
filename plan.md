@@ -128,6 +128,9 @@ Start with the brand Ahmed owns. If he owns none of the three, start with Google
       lighter keys, solid red Power, icons 26 dp (arrows 28), labels 16 sp SemiBold, D-pad 75% of the width,
       Back/Home/Mute spread over the CH/VOL height, equal row gaps. YouTube/Netflix text shrinks (15 to 12 sp) to fit.
       Input icon = standard Material Input, never mirrored. Upload v4 instead of v3 if v3 is not uploaded yet.
+      v5 (2026-12-17): Design v3 (rounded-square keys, TV sheet with saved TVs + "Add TV", wide D-pad cut on its
+      diagonals, one scale for every phone from RemoteDimens, even gaps, full-width media and A-D rows). versionCode 5,
+      so it can be uploaded whether or not v4 was. Try it on the phone and TV first, then upload v5.
       Play Console account created and fee paid by Ahmed (2026-12-16). Next: create the app, internal test, then
       closed test with 12+ testers for 14 days (new personal account rule) before production.
       Still to do for the listing: phone screenshots (2+; remote, saved TVs, found TVs, connection helper), later with the TV.

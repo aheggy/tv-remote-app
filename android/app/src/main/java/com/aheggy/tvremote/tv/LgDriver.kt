@@ -56,6 +56,8 @@ class LgDriver : TvDriver {
     }
 
     // LG has play and pause, but no single toggle, so we remember which one we sent last.
+    // We can't know at the start, so we guess "playing": the first press then sends pause, which is what
+    // people want most often (stop the video that's on). If it was already paused, a second press plays.
     private var playing = true
 
     override suspend fun connect(tv: SavedTv): SavedTv {

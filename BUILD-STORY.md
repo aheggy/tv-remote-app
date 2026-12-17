@@ -619,7 +619,8 @@ on the Mac use `./gradlew`.
 From `plan.md`, `LESSONS.md` and the code:
 
 **Waiting for a test on the real TV:**
-- Design v3 (rounded squares, new TV sheet, one scale for every phone): committed, not yet tried on Ahmed's phone and TV.
+- Design v3 (rounded squares, new TV sheet, one scale for every phone): committed as versionCode 5, not yet tried
+  on Ahmed's phone and TV. Upload v5 after that try.
 - Found-TVs list, new-IP reconnect, the connection fixer, saved-TVs list, auto-reconnect: written; plan.md boxes
   for these are still unticked until they are tried on the TV.
 - New LG key mappings not yet tried on the TV: CHANNELUP/DOWN, MENU (Settings), Input picker, RED to BLUE,
@@ -711,6 +712,17 @@ Newest at the bottom. Each entry: what changed, why, key files, problems and fix
     430x932, 600x960, 480x1000 (large), 411x914 (normal) and 320x640 at font 130%.
   - New concept: `Spacer(Modifier.weight(1f))` shares free space, like springs between the sections.
   - Key file: `ui/RemoteScreen.kt` (`RemoteScreen`, `remoteLayout`, `Gap`, `FitText`, `AppButton`, `PillLook`).
+
+- **2026-12-17 (later)** Small clean-ups after a read-through of the whole repo:
+  - `plan.md` now lists design v3 as **v5**, and `versionCode` is 5 (`app/build.gradle.kts`). Why: Google Play
+    refuses an upload with a number it has already seen, and v4 may already be uploaded.
+  - The "couldn't reach the TV" message only shows the "LG Connect Apps" tip for LG TVs (`brandTip` in
+    `TvManager.kt`). Why: when Samsung and Google TV arrive, they must not get an LG tip. The typed-IP path in
+    `connectToIp` still assumes LG, with a comment that the fixer must ask the brand once there are more.
+  - Play/Pause: kept the first press = pause (most often a video is playing), and explained the guess in a comment
+    in `LgDriver.kt`.
+  - Typos and spacing in `parseSsdpReply` (`SsdpScanner.kt`). No behavior change.
+  - Not built here (no Android SDK in this session): build and run the unit tests in Android Studio.
 
 ---
 

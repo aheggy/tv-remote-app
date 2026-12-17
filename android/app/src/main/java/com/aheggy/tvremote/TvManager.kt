@@ -134,7 +134,9 @@ class TvManager(app: Application) : AndroidViewModel(app) {
                 uniqueId = "",           // filled in by discovery in Phase 3
                 pairingKey = null,
                 lastUsedAt = System.currentTimeMillis(),
-                brand = TvBrand.LG,      // the only brand so far
+                // The only brand so far. When Samsung / Google TV arrive, the fixer must ask the brand
+                // (or try each driver), because a typed IP doesn't say which TV it is.
+                brand = TvBrand.LG,
             )
             connect(tv)
         }
@@ -320,11 +322,17 @@ class TvManager(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 fail(
-                    "Couldn't reach the TV at ${tv.ipAddress}. Check that the TV is on, " +
-                        "on the same Wi-Fi as this phone, and that \"LG Connect Apps\" is on in the TV's settings."
+                    "Couldn't reach the TV at ${tv.ipAddress}. Check that the TV is on " +
+                        "and on the same Wi-Fi as this phone${brandTip(tv.brand)}."
                 )
             }
         }
+    }
+
+    // The TV setting that most often blocks phone remotes, by brand (end of the "couldn't reach" message).
+    private fun brandTip(brand: TvBrand): String = when (brand) {
+        TvBrand.LG -> ", and that \"LG Connect Apps\" is on in the TV's settings"
+        TvBrand.SAMSUNG, TvBrand.GOOGLE_TV -> ""   // tips added with their drivers (Phase 4)
     }
 
     private fun fail(message: String) = _state.update { it.copy(connection = Connection.Failed(message)) }
