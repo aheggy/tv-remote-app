@@ -26,7 +26,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -45,7 +47,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -78,6 +79,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
 import com.aheggy.tvremote.R
 import com.aheggy.tvremote.tv.RemoteKey
@@ -100,21 +102,29 @@ private const val POWER_HOLD_MS = 500
 // After a quick tap on Power, "HOLD" shows this long.
 private const val HOLD_HINT_MS = 1500L
 
-// Buttons look like this while there's no connection.
-private const val DIMMED = 0.35f
+// ---------- One look for the whole screen (Final design v2) ----------
+// Everything is always at full brightness: no dimming, also when no TV is connected.
 
-// ---------- One look for the whole screen ----------
+// Every icon is this size; the D-pad arrows are a bit bigger.
+private val ICON_SIZE = 26.dp
+private val ARROW_ICON_SIZE = 28.dp
 
-// Every icon on the remote is this size, the D-pad arrows too.
-private val ICON_SIZE = 20.dp
+// TextStyle: font size, weight, etc. in one object. Every word on a button uses this one style:
+// OK, CH, VOL, YouTube, Netflix, A to D and the TV name.
+private val LABEL = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = RemoteColors.Icon)
 
-// TextStyle: font size, weight, etc. in one object. Every word on a button uses this one style.
-private val LABEL = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium)
+// The status line under the TV name: the only gray text on the remote.
+private val STATUS = TextStyle(fontSize = 13.sp, color = RemoteColors.StatusText)
 
-// Small round buttons: this share of the screen width, kept between 44 dp (a finger) and 60 dp.
-private const val KEY_SHARE_OF_WIDTH = 0.127f       // 379 dp wide (normal phone) → 48 dp
+// Small round buttons (Input, Settings, Keyboard, media, A to D): this share of the screen width,
+// kept between 44 dp (a finger) and 64 dp.
+private const val KEY_SHARE_OF_WIDTH = 0.147f       // 379 dp wide (normal phone) → 56 dp
 private val KEY_MIN = 44.dp
-private val KEY_MAX = 60.dp
+private val KEY_MAX = 64.dp
+
+// Back, Home and Mute (between CH and VOL) are this much bigger than the other round keys, up to 64 dp.
+private val BIG_KEY_EXTRA = 8.dp
+private val BIG_KEY_MAX = 64.dp
 
 // Space around the round Power button for its red "hold" ring.
 private val POWER_RING_SPACE = 12.dp
@@ -122,68 +132,84 @@ private val POWER_RING_SPACE = 12.dp
 // CH and VOL bars.
 private val BAR_WIDTH = 64.dp
 
-// Gap between Back, Home and Mute, and between the buttons of the app row.
+// Gap between the buttons of the app row.
 private val SMALL_GAP = 8.dp
 
-// D-pad: share of the width, smallest size, gap between arrows, dark ring around OK.
-private const val DPAD_SHARE_OF_WIDTH = 0.70f
-private val DPAD_MIN = 120.dp
+// Inside the YouTube / Netflix pills: side padding, the colored circle, the icon in it, the gap before the name.
+// The name is 15 sp, and shrinks by itself (down to 12 sp) on narrow pills so it never runs past the edge.
+private val PILL_PADDING = 12.dp
+private val PILL_CIRCLE = 24.dp
+private val PILL_ICON = 16.dp            // smaller than other icons so it fits inside the 24 dp circle
+private val PILL_SPACING = 6.dp
+private val PILL_TEXT = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = RemoteColors.Icon)
+
+// D-pad: share of the width, gap between arrows, dark ring around OK, size of OK.
+private const val DPAD_SHARE_OF_WIDTH = 0.75f
 private val DPAD_ARROW_GAP = 6.dp
 private val DPAD_RING_GAP = 12.dp
 private const val OK_SHARE_OF_DPAD = 0.36f
+// On a short screen the D-pad may shrink, but we first try to keep it at least this big.
+private const val DPAD_GOOD_SHARE_OF_WIDTH = 0.45f
+private val DPAD_MIN = 120.dp
 
-// The smallest gap between rows. The real gap is larger when there's room (all gaps equal).
-private val MIN_ROW_GAP = 8.dp
+// The gap between rows: the same everywhere. 16 dp, or less on short screens (we try these in order).
+private val ROW_GAP_STEPS = listOf(16.dp, 12.dp, 8.dp)
 private const val ROW_GAPS = 5          // 6 rows → 5 gaps between them
-
-// ---------- Sizes worked out from the real screen ----------
 
 // The remote never scrolls. On a very short screen the round keys may get this small, so nothing is cut off.
 private val KEY_SMALLEST = 36.dp
 
+// ---------- Sizes worked out from the real screen ----------
+
 // All the sizes that depend on the screen, in one place.
 private class RemoteSizes(
     val key: Dp,           // small round buttons
+    val bigKey: Dp,        // Back, Home, Mute
+    val gap: Dp,           // gap between rows
+    val bar: Dp,           // height of the CH and VOL bars (and of their row)
     val dpad: Dp,          // the whole D-pad
-    val bar: Dp,           // height of the CH and VOL bars
-    val fits: Boolean,     // does everything fit in the height, with at least the smallest gaps?
-    val pillPadding: Dp,   // space inside the YouTube / Netflix pills, left and right
+    val fits: Boolean,     // does it all fit, with the D-pad still a good size?
 )
 
 // Works out the sizes for a remote `width` wide and `height` tall.
-// Start with keys sized from the width; if the remote is too tall even with the smallest D-pad,
-// make the keys 2 dp smaller and try again (only happens on very short screens).
+// First try the nicest sizes. If they don't fit, give up space in this order:
+// smaller row gaps, then Back/Home/Mute as big as the other keys, then all keys 2 dp smaller, and again.
 private fun remoteSizes(width: Dp, height: Dp): RemoteSizes {
+    val dpadGood = max(DPAD_MIN, width * DPAD_GOOD_SHARE_OF_WIDTH)
     var key = (width * KEY_SHARE_OF_WIDTH).coerceIn(KEY_MIN, KEY_MAX)
     while (true) {
-        val sizes = sizesFor(key, width, height)
-        if (sizes.fits || key <= KEY_SMALLEST) return sizes
+        for (gap in ROW_GAP_STEPS) {
+            for (extra in listOf(BIG_KEY_EXTRA, 0.dp)) {
+                val bigKey = (key + extra).coerceAtMost(max(key, BIG_KEY_MAX))
+                val sizes = sizesFor(key, bigKey, gap, width, height, dpadGood)
+                if (sizes.fits) return sizes
+            }
+        }
+        // Even the smallest keys don't fit: use them anyway (only on very short screens).
+        if (key <= KEY_SMALLEST) return sizesFor(key, key, ROW_GAP_STEPS.last(), width, height, dpadGood)
         key -= 2.dp
     }
 }
 
-// The sizes for one key size.
-private fun sizesFor(key: Dp, width: Dp, height: Dp): RemoteSizes {
-    // Rows that have a fixed height: top row (Power with its ring), app row, media row, color row.
-    val fixedRows = (key + POWER_RING_SPACE) + key * 3
-    // The bars must at least fit Back, Home and Mute next to them; taller than 5 keys looks stretched.
-    val barMin = key * 3 + SMALL_GAP * 2
-    val barMax = key * 5
+// The sizes for one choice of key size, middle-key size and row gap.
+private fun sizesFor(key: Dp, bigKey: Dp, gap: Dp, width: Dp, height: Dp, dpadGood: Dp): RemoteSizes {
+    // Rows with a fixed height: top row (Power with its ring), app row, media row, color row, plus the gaps.
+    val fixed = (key + POWER_RING_SPACE) + key * 3 + gap * ROW_GAPS
+    // The bars hold Back, Home and Mute next to them (at least 8 dp apart); taller than 24 dp apart looks stretched.
+    val barMin = bigKey * 3 + 8.dp * 2
+    val barMax = bigKey * 3 + 24.dp * 2
 
-    // The D-pad wants 70% of the width. The bars get the height that is left.
+    // The D-pad wants 75% of the width. The bars get the height that is left (between barMin and barMax).
     val wantedDpad = width * DPAD_SHARE_OF_WIDTH
-    val leftForBars = height - fixedRows - wantedDpad - MIN_ROW_GAP * ROW_GAPS
+    val leftForBars = height - fixed - wantedDpad
     val bar = leftForBars.coerceIn(barMin, barMax)
-    // Short screen: if the bars would be too short, the D-pad gives up that height (down to its minimum).
-    val dpad = if (leftForBars >= barMin) wantedDpad else (wantedDpad - (barMin - leftForBars)).coerceAtLeast(DPAD_MIN)
-
-    val needed = fixedRows + dpad + bar + MIN_ROW_GAP * ROW_GAPS
-
-    // Each pill gets half of the app row after the two round keys and three gaps.
-    // Narrow pill: less inner space, so "YouTube" still fits on one line.
-    val pillWidth = (width - key * 2 - SMALL_GAP * 3) / 2
-    val pillPadding = if (pillWidth >= 120.dp) 14.dp else 8.dp
-    return RemoteSizes(key, dpad, bar, fits = needed <= height, pillPadding = pillPadding)
+    // Short screen: if the bars would be too short, the D-pad gives up that height.
+    val dpad = if (leftForBars >= barMin) wantedDpad else wantedDpad - (barMin - leftForBars)
+    return RemoteSizes(
+        key, bigKey, gap, bar,
+        dpad = dpad.coerceAtLeast(DPAD_MIN),
+        fits = dpad >= dpadGood,
+    )
 }
 
 // ---------- The screen ----------
@@ -197,7 +223,7 @@ enum class StatusSign { GREEN, RED, BUSY }
 
 // The whole remote, exactly one screen tall: it never scrolls. Buttons stay in fixed places so users always find them.
 // The screen doesn't know which TV brand it talks to: it hands each key to onPress (the TV manager).
-// connected = false dims the buttons and makes them do nothing.
+// connected = false: buttons look the same, but tapping one opens the TV list (onStatusClick) instead.
 // onStatusClick: tapping the status in the top row opens the TV list. onType: text typed in the keyboard window.
 @Composable
 fun RemoteScreen(
@@ -212,10 +238,9 @@ fun RemoteScreen(
     val view = LocalView.current
     val vibrate = { view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY) }
     val press: (RemoteKey) -> Unit = { key ->
-        if (connected) {
-            vibrate()
-            onPress(key)
-        }
+        vibrate()
+        if (connected) onPress(key)
+        else onStatusClick()          // no TV yet: show the TV list instead of doing nothing
     }
     // Is the "Type on the TV" window open? Nothing opens it for now (Keyboard has no action yet).
     var typing by remember { mutableStateOf(false) }
@@ -225,20 +250,19 @@ fun RemoteScreen(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val sizes = remoteSizes(maxWidth, maxHeight)
         val key = sizes.key
-        val rowDim = Modifier.alpha(dim(connected))   // dimmed when not connected (alpha 1 = solid)
 
-        // SpaceBetween: first row at the top, last row at the bottom, and the free height
-        // shared out equally between the rows, so all the gaps are the same.
+        // spacedBy(gap): the same gap between every two rows.
+        // The D-pad's row has weight(1f), so it takes all the height left over: no empty space at the bottom.
         Column(
             Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.spacedBy(sizes.gap)
         ) {
             // 1. Top row: Input | TV name + status | Power
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 // As wide as the Power button, so the TV name sits exactly in the middle.
                 Box(Modifier.width(key + POWER_RING_SPACE), contentAlignment = Alignment.CenterStart) {
-                    IconKey(R.drawable.ic_input, "Input", key, connected, rowDim) { press(RemoteKey.INPUT) }
+                    IconKey(R.drawable.ic_input, "Input", key) { press(RemoteKey.INPUT) }
                 }
                 StatusArea(
                     status, onClick = onStatusClick,
@@ -246,7 +270,6 @@ fun RemoteScreen(
                 )
                 PowerButton(
                     keySize = key,
-                    enabled = connected,
                     onPower = { press(RemoteKey.POWER) },
                     onTooShort = { vibrate() },                // the button shakes and shows "HOLD" by itself
                 )
@@ -254,51 +277,54 @@ fun RemoteScreen(
 
             // 2. App row: Settings | YouTube | Netflix | Keyboard, all as tall as a round key.
             Row(
-                rowDim.fillMaxWidth().height(key),
+                Modifier.fillMaxWidth().height(key),
                 horizontalArrangement = Arrangement.spacedBy(SMALL_GAP),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconKey(R.drawable.ic_settings, "Settings", key, connected) { press(RemoteKey.SETTINGS) }
-                AppButton("YouTube", R.drawable.ic_play_arrow, RemoteColors.Red, sizes.pillPadding, connected) { press(RemoteKey.YOUTUBE) }
-                AppButton("Netflix", R.drawable.ic_movie, Color.Black, sizes.pillPadding, connected) { press(RemoteKey.NETFLIX) }
+                IconKey(R.drawable.ic_settings, "Settings", key) { press(RemoteKey.SETTINGS) }
+                AppButton("YouTube", R.drawable.ic_play_arrow, RemoteColors.Red) { press(RemoteKey.YOUTUBE) }
+                AppButton("Netflix", R.drawable.ic_movie, Color.Black) { press(RemoteKey.NETFLIX) }
                 // No action yet (Ahmed, 2026-12-16). To use the Type window again: `typing = true` here.
-                IconKey(R.drawable.ic_keyboard, "Keyboard", key, connected) { vibrate() }
+                IconKey(R.drawable.ic_keyboard, "Keyboard", key) { vibrate() }
             }
 
-            // 3. CH bar | Back, Home, Mute | VOL bar. The middle column sits centered next to the bars.
+            // 3. CH bar | Back, Home, Mute | VOL bar. The middle buttons spread over the bars' full height:
+            // SpaceBetween puts Back level with the top of the bars, Mute with the bottom, Home in the middle.
             Row(
-                rowDim.fillMaxWidth().height(sizes.bar),
+                Modifier.fillMaxWidth().height(sizes.bar),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 RockerBar("CH", RemoteKey.CHANNEL_UP, RemoteKey.CHANNEL_DOWN,
                     R.drawable.ic_keyboard_arrow_up, R.drawable.ic_keyboard_arrow_down, press, connected)
-                Column(verticalArrangement = Arrangement.spacedBy(SMALL_GAP)) {
-                    IconKey(R.drawable.ic_arrow_back, "Back", key, connected) { press(RemoteKey.BACK) }
-                    IconKey(R.drawable.ic_home, "Home", key, connected) { press(RemoteKey.HOME) }
-                    IconKey(R.drawable.ic_volume_off, "Mute", key, connected) { press(RemoteKey.MUTE) }
+                Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
+                    IconKey(R.drawable.ic_arrow_back, "Back", sizes.bigKey) { press(RemoteKey.BACK) }
+                    IconKey(R.drawable.ic_home, "Home", sizes.bigKey) { press(RemoteKey.HOME) }
+                    IconKey(R.drawable.ic_volume_off, "Mute", sizes.bigKey) { press(RemoteKey.MUTE) }
                 }
                 RockerBar("VOL", RemoteKey.VOLUME_UP, RemoteKey.VOLUME_DOWN,
                     R.drawable.ic_add, R.drawable.ic_remove, press, connected)
             }
 
-            // 4. D-pad, centered.
-            DPad(press, connected, size = sizes.dpad, modifier = rowDim)
+            // 4. D-pad, centered in all the height that is left.
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                DPad(press, connected, size = sizes.dpad)
+            }
 
             // 5. Media row. SpaceEvenly + same-size buttons = four even columns.
-            Row(rowDim.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                IconKey(R.drawable.ic_fast_rewind, "Rewind", key, connected) { press(RemoteKey.REWIND) }
-                IconKey(R.drawable.ic_play_pause, "Play or pause", key, connected) { press(RemoteKey.PLAY_PAUSE) }
-                IconKey(R.drawable.ic_stop, "Stop", key, connected) { press(RemoteKey.STOP) }
-                IconKey(R.drawable.ic_fast_forward, "Fast forward", key, connected) { press(RemoteKey.FAST_FORWARD) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                IconKey(R.drawable.ic_fast_rewind, "Rewind", key) { press(RemoteKey.REWIND) }
+                IconKey(R.drawable.ic_play_pause, "Play or pause", key) { press(RemoteKey.PLAY_PAUSE) }
+                IconKey(R.drawable.ic_stop, "Stop", key) { press(RemoteKey.STOP) }
+                IconKey(R.drawable.ic_fast_forward, "Fast forward", key) { press(RemoteKey.FAST_FORWARD) }
             }
 
             // 6. Color row: same row setup and same button size, so it lines up under the media row.
-            Row(rowDim.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                ColorKey("A", RemoteColors.Red, key, connected) { press(RemoteKey.RED) }
-                ColorKey("B", RemoteColors.Green, key, connected) { press(RemoteKey.GREEN) }
-                ColorKey("C", RemoteColors.Yellow, key, connected) { press(RemoteKey.YELLOW) }
-                ColorKey("D", RemoteColors.Blue, key, connected) { press(RemoteKey.BLUE) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                ColorKey("A", RemoteColors.Red, key) { press(RemoteKey.RED) }
+                ColorKey("B", RemoteColors.Green, key) { press(RemoteKey.GREEN) }
+                ColorKey("C", RemoteColors.Yellow, key) { press(RemoteKey.YELLOW) }
+                ColorKey("D", RemoteColors.Blue, key) { press(RemoteKey.BLUE) }
             }
         }
     }
@@ -310,8 +336,6 @@ fun RemoteScreen(
         )
     }
 }
-
-private fun dim(connected: Boolean) = if (connected) 1f else DIMMED
 
 // ---------- Top row ----------
 
@@ -331,21 +355,14 @@ private fun StatusArea(status: TopStatus, onClick: () -> Unit, modifier: Modifie
             Row(verticalAlignment = Alignment.CenterVertically) {
                 StatusSignView(status.sign)
                 Spacer(Modifier.width(6.dp))
-                Text(status.title, color = RemoteColors.Icon, style = LABEL, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(status.title, style = LABEL, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         } else {
-            Text(
-                status.title, color = RemoteColors.Icon, style = LABEL,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,   // long names end with "…"
-            )
+            Text(status.title, style = LABEL, maxLines = 1, overflow = TextOverflow.Ellipsis)  // long names end with "…"
             Row(verticalAlignment = Alignment.CenterVertically) {
                 StatusSignView(status.sign)
                 Spacer(Modifier.width(6.dp))
-                Text(
-                    status.detail,
-                    color = RemoteColors.Icon.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
+                Text(status.detail, style = STATUS, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -364,16 +381,15 @@ private fun StatusSignView(sign: StatusSign) {
     }
 }
 
-// Red round Power button. It only sends after a 0.5 s hold, so a stray tap can't turn the TV off.
+// Solid red round Power button. It only sends after a 0.5 s hold, so a stray tap can't turn the TV off.
 // While held, a red ring around it fills up like a clock hand.
 // A quick tap sends nothing: the button shakes and shows "HOLD" for 1.5 s instead.
 @Composable
-private fun PowerButton(keySize: Dp, enabled: Boolean, onPower: () -> Unit, onTooShort: () -> Unit) {
+private fun PowerButton(keySize: Dp, onPower: () -> Unit, onTooShort: () -> Unit) {
     // Animatable: a number that can move smoothly from one value to another over time.
     // Here it is how full the ring is: 0 = empty, 1 = full.
     val ring = remember { Animatable(0f) }
     // The gesture code below starts once; these always give it the newest values.
-    val currentEnabled by rememberUpdatedState(enabled)
     val currentOnPower by rememberUpdatedState(onPower)
     val currentOnTooShort by rememberUpdatedState(onTooShort)
 
@@ -412,7 +428,6 @@ private fun PowerButton(keySize: Dp, enabled: Boolean, onPower: () -> Unit, onTo
             // offset: draw the button moved sideways by the shake amount (doesn't move other buttons).
             .offset { IntOffset(shake.value.dp.roundToPx(), 0) }
             .size(keySize + POWER_RING_SPACE)
-            .alpha(dim(enabled))
             // drawBehind: draw freely (lines, arcs) behind this box's content.
             .drawBehind {
                 val stroke = 3.dp.toPx()
@@ -429,7 +444,6 @@ private fun PowerButton(keySize: Dp, enabled: Boolean, onPower: () -> Unit, onTo
             .pointerInput(Unit) {
                 coroutineScope {
                     detectTapGestures(onPress = {
-                        if (!currentEnabled) return@detectTapGestures
                         // Fill the ring over 0.5 s. If it gets full, send Power.
                         val filling = launch {
                             ring.animateTo(1f, tween(POWER_HOLD_MS, easing = LinearEasing))
@@ -458,7 +472,7 @@ private fun PowerButton(keySize: Dp, enabled: Boolean, onPower: () -> Unit, onTo
             contentAlignment = Alignment.Center
         ) {
             if (showHold) {
-                Text("HOLD", color = RemoteColors.Icon, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("HOLD", color = RemoteColors.Icon, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             } else {
                 Icon(painterResource(R.drawable.ic_power_settings_new), null, tint = RemoteColors.Icon, modifier = Modifier.size(ICON_SIZE))
             }
@@ -468,13 +482,12 @@ private fun PowerButton(keySize: Dp, enabled: Boolean, onPower: () -> Unit, onTo
 
 // ---------- Buttons ----------
 
-// The base of every small round button: dark gray circle, `size` wide, with something in the middle.
+// The base of every round button: dark gray circle, `size` wide, with something in the middle.
 // content: @Composable () -> Unit means "a piece of screen the caller passes in" (an icon, a letter...).
 @Composable
 private fun RoundKey(
     description: String,       // what a screen reader (TalkBack) says
     size: Dp,
-    enabled: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
     content: @Composable () -> Unit,
@@ -484,7 +497,7 @@ private fun RoundKey(
             .size(size)
             .clip(CircleShape)
             .background(RemoteColors.Key)
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
@@ -492,41 +505,39 @@ private fun RoundKey(
     }
 }
 
-// A small round button with a white icon.
+// A round button with a white icon.
 @Composable
 private fun IconKey(
     @DrawableRes icon: Int,
     description: String,
     size: Dp,
-    enabled: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    RoundKey(description, size, enabled, modifier, onClick) {
+    RoundKey(description, size, modifier, onClick) {
         Icon(painterResource(icon), null, tint = RemoteColors.Icon, modifier = Modifier.size(ICON_SIZE))
     }
 }
 
 // One of the four color buttons: round and dark gray like the others, a letter with a short colored line under it.
 @Composable
-private fun ColorKey(letter: String, color: Color, size: Dp, enabled: Boolean, onClick: () -> Unit) {
-    RoundKey("Button $letter", size, enabled, onClick = onClick) {
+private fun ColorKey(letter: String, color: Color, size: Dp, onClick: () -> Unit) {
+    RoundKey("Button $letter", size, onClick = onClick) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(letter, color = RemoteColors.Icon, style = LABEL)
-            Box(Modifier.width(14.dp).height(2.dp).clip(RoundedCornerShape(1.dp)).background(color))
+            Text(letter, style = LABEL)
+            Box(Modifier.width(16.dp).height(2.dp).clip(RoundedCornerShape(1.dp)).background(color))
         }
     }
 }
 
 // A wide pill button that opens an app on the TV: a small colored circle with an icon, then the app's name.
+// The circle and the name sit together in the middle of the pill.
 // RowScope: this button lives inside a Row, so it may use weight() to share the row's width.
 @Composable
 private fun RowScope.AppButton(
     name: String,
     @DrawableRes icon: Int,
     circleColor: Color,
-    padding: Dp,
-    enabled: Boolean,
     onClick: () -> Unit,
 ) {
     Row(
@@ -535,15 +546,24 @@ private fun RowScope.AppButton(
             .fillMaxHeight()                     // as tall as the row (one round key)
             .clip(CircleShape)                   // a circle shape on a wide box gives fully round ends: a pill
             .background(RemoteColors.Key)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = padding),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            .clickable(onClick = onClick)
+            .padding(horizontal = PILL_PADDING),
+        horizontalArrangement = Arrangement.spacedBy(PILL_SPACING, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.size(26.dp).clip(CircleShape).background(circleColor), contentAlignment = Alignment.Center) {
-            Icon(painterResource(icon), null, tint = RemoteColors.Icon, modifier = Modifier.size(ICON_SIZE))
+        Box(Modifier.size(PILL_CIRCLE).clip(CircleShape).background(circleColor), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), null, tint = RemoteColors.Icon, modifier = Modifier.size(PILL_ICON))
         }
-        Text(name, color = RemoteColors.Icon, style = LABEL, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        // weight(1f, fill = false): the name may use the rest of the pill, but no more.
+        // autoSize: starts at 15 sp and steps down (to 12 sp at the smallest) until the whole word fits on one line.
+        BasicText(
+            name,
+            modifier = Modifier.weight(1f, fill = false),
+            style = PILL_TEXT,
+            maxLines = 1,
+            softWrap = false,
+            autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 15.sp, stepSize = 0.5.sp),
+        )
     }
 }
 
@@ -556,7 +576,7 @@ private fun RockerBar(
     @DrawableRes upIcon: Int,
     @DrawableRes downIcon: Int,
     press: (RemoteKey) -> Unit,
-    enabled: Boolean,
+    repeats: Boolean,
 ) {
     val bar = RoundedCornerShape(BAR_WIDTH / 2)
     Column(
@@ -565,9 +585,9 @@ private fun RockerBar(
     ) {
         // weight(1f): each key takes half of what's left after the label.
         val half = Modifier.fillMaxWidth().weight(1f)
-        HoldKey(upIcon, "$label up", upKey, press, enabled, half, bar)
-        Text(label, color = RemoteColors.Icon, style = LABEL)
-        HoldKey(downIcon, "$label down", downKey, press, enabled, half, bar)
+        HoldKey(upIcon, "$label up", upKey, press, repeats, half, bar)
+        Text(label, style = LABEL)
+        HoldKey(downIcon, "$label down", downKey, press, repeats, half, bar)
     }
 }
 
@@ -575,25 +595,25 @@ private fun RockerBar(
 
 // The round D-pad: four separate arrow buttons in a ring, a dark gap ring, and the round OK in the middle.
 @Composable
-private fun DPad(press: (RemoteKey) -> Unit, enabled: Boolean, size: Dp, modifier: Modifier = Modifier) {
+private fun DPad(press: (RemoteKey) -> Unit, repeats: Boolean, size: Dp, modifier: Modifier = Modifier) {
     val okSize = size * OK_SHARE_OF_DPAD
     // The arrows start this far from the middle; between them and OK is the dark gap ring.
     val innerRadius = okSize / 2 + DPAD_RING_GAP
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
-        ArrowKey(0, R.drawable.ic_keyboard_arrow_up, "Up", RemoteKey.UP, size, innerRadius, press, enabled)
-        ArrowKey(1, R.drawable.ic_keyboard_arrow_right, "Right", RemoteKey.RIGHT, size, innerRadius, press, enabled)
-        ArrowKey(2, R.drawable.ic_keyboard_arrow_down, "Down", RemoteKey.DOWN, size, innerRadius, press, enabled)
-        ArrowKey(3, R.drawable.ic_keyboard_arrow_left, "Left", RemoteKey.LEFT, size, innerRadius, press, enabled)
+        ArrowKey(0, R.drawable.ic_keyboard_arrow_up, "Up", RemoteKey.UP, size, innerRadius, press, repeats)
+        ArrowKey(1, R.drawable.ic_keyboard_arrow_right, "Right", RemoteKey.RIGHT, size, innerRadius, press, repeats)
+        ArrowKey(2, R.drawable.ic_keyboard_arrow_down, "Down", RemoteKey.DOWN, size, innerRadius, press, repeats)
+        ArrowKey(3, R.drawable.ic_keyboard_arrow_left, "Left", RemoteKey.LEFT, size, innerRadius, press, repeats)
         // OK: a lighter circle. contentAlignment = Center + TextAlign.Center put "OK" exactly in the middle.
         Box(
             Modifier
                 .size(okSize)
                 .clip(CircleShape)
                 .background(RemoteColors.KeyLight)
-                .clickable(enabled = enabled, onClickLabel = "OK") { press(RemoteKey.OK) },
+                .clickable(onClickLabel = "OK") { press(RemoteKey.OK) },
             contentAlignment = Alignment.Center
         ) {
-            Text("OK", color = RemoteColors.Icon, style = LABEL, textAlign = TextAlign.Center)
+            Text("OK", style = LABEL, textAlign = TextAlign.Center)
         }
     }
 }
@@ -610,17 +630,18 @@ private fun ArrowKey(
     dpadSize: Dp,
     innerRadius: Dp,
     press: (RemoteKey) -> Unit,
-    enabled: Boolean,
+    repeats: Boolean,
 ) {
     val shape = remember(turns, innerRadius) { ArrowShape(turns, innerRadius, DPAD_ARROW_GAP) }
     // Put the icon in the middle of the arrow's band: halfway between the inner and outer edge.
     val iconDistance = (innerRadius + dpadSize / 2) / 2
     val (dx, dy) = listOf(0 to -1, 1 to 0, 0 to 1, -1 to 0)[turns]   // which way: up, right, down, left
     HoldKey(
-        icon, description, key, press, enabled,
+        icon, description, key, press, repeats,
         modifier = Modifier.fillMaxSize(),
         shape = shape,
         color = RemoteColors.Key,
+        iconSize = ARROW_ICON_SIZE,
         iconModifier = Modifier.offset(x = iconDistance * dx, y = iconDistance * dy),
     )
 }
@@ -661,36 +682,38 @@ private class ArrowShape(private val turns: Int, private val innerRadius: Dp, pr
 
 // A key that sends once when touched, then keeps sending while the finger stays down.
 // Used for the D-pad arrows and the CH / VOL ends.
+// repeats = false (no TV connected): send once only; the press then just opens the TV list.
 @Composable
 private fun HoldKey(
     @DrawableRes icon: Int,
     description: String,          // what a screen reader (TalkBack) says
     key: RemoteKey,
     press: (RemoteKey) -> Unit,
-    enabled: Boolean,
+    repeats: Boolean,
     modifier: Modifier,
     shape: Shape = CircleShape,
     color: Color = Color.Transparent,         // the key's own color (the bars draw theirs behind it)
+    iconSize: Dp = ICON_SIZE,
     iconModifier: Modifier = Modifier,
 ) {
     var pressed by remember { mutableStateOf(false) }
     // The gesture code below starts once; these always give it the newest values.
     val currentPress by rememberUpdatedState(press)
-    val currentEnabled by rememberUpdatedState(enabled)
+    val currentRepeats by rememberUpdatedState(repeats)
 
     Box(
         modifier
             .clip(shape)                                 // also limits taps to the shape
             .background(color)
-            .background(if (pressed) Color.White.copy(alpha = 0.12f) else Color.Transparent)
+            .background(if (pressed) Color.White.copy(alpha = 0.12f) else Color.Transparent)  // press feedback
             .pointerInput(key) {
                 coroutineScope {
                     detectTapGestures(onPress = {
-                        if (!currentEnabled) return@detectTapGestures
                         pressed = true
                         // Send now, wait a moment, then repeat until the finger lifts.
                         val repeater = launch {
                             currentPress(key)
+                            if (!currentRepeats) return@launch
                             delay(REPEAT_START_MS)
                             while (true) {
                                 currentPress(key)
@@ -710,7 +733,7 @@ private fun HoldKey(
             },
         contentAlignment = Alignment.Center
     ) {
-        Icon(painterResource(icon), null, tint = RemoteColors.Icon, modifier = iconModifier.size(ICON_SIZE))
+        Icon(painterResource(icon), null, tint = RemoteColors.Icon, modifier = iconModifier.size(iconSize))
     }
 }
 
@@ -765,9 +788,9 @@ private fun PreviewFrame(content: @Composable () -> Unit) {
     }
 }
 
-@Preview(name = "Small phone", showBackground = true, backgroundColor = 0xFF101012, widthDp = 360, heightDp = 640)
-@Preview(name = "Normal phone", showBackground = true, backgroundColor = 0xFF101012, widthDp = 411, heightDp = 891)
-@Preview(name = "Large phone", showBackground = true, backgroundColor = 0xFF101012, widthDp = 480, heightDp = 1000)
+@Preview(name = "Small phone", showBackground = true, backgroundColor = 0xFF121214, widthDp = 360, heightDp = 640)
+@Preview(name = "Normal phone", showBackground = true, backgroundColor = 0xFF121214, widthDp = 411, heightDp = 891)
+@Preview(name = "Large phone", showBackground = true, backgroundColor = 0xFF121214, widthDp = 480, heightDp = 1000)
 @Composable
 fun RemoteScreenPreview() {
     PreviewFrame {
@@ -778,8 +801,8 @@ fun RemoteScreenPreview() {
     }
 }
 
-// The top row while the app looks for TVs (buttons dimmed).
-@Preview(name = "Searching (small phone)", showBackground = true, backgroundColor = 0xFF101012, widthDp = 360, heightDp = 640)
+// The top row while the app looks for TVs. Buttons look exactly the same (no dimming).
+@Preview(name = "Searching (small phone)", showBackground = true, backgroundColor = 0xFF121214, widthDp = 360, heightDp = 640)
 @Composable
 fun RemoteScreenSearchingPreview() {
     PreviewFrame {
@@ -791,7 +814,7 @@ fun RemoteScreenSearchingPreview() {
 }
 
 // The top row while the TV shows its "Accept" prompt.
-@Preview(name = "Pairing (normal phone)", showBackground = true, backgroundColor = 0xFF101012, widthDp = 411, heightDp = 891)
+@Preview(name = "Pairing (normal phone)", showBackground = true, backgroundColor = 0xFF121214, widthDp = 411, heightDp = 891)
 @Composable
 fun RemoteScreenPairingPreview() {
     PreviewFrame {

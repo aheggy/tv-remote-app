@@ -10,11 +10,13 @@ val Purple40 = Color(0xFF6650a4)
 val PurpleGrey40 = Color(0xFF625b71)
 val Pink40 = Color(0xFF7D5260)
 // The remote's own colors: dark background, dark gray keys, white icons, red only for Power.
+// Everything is always at full brightness, also when no TV is connected (Final design v2).
 object RemoteColors {
-    val Background = Color(0xFF101012)
-    val Key = Color(0xFF2B2B30)        // every normal button
-    val KeyLight = Color(0xFF3A3A41)   // the OK button, a bit lighter so it stands out
-    val Icon = Color.White
+    val Background = Color(0xFF121214)
+    val Key = Color(0xFF2A2A2E)        // every normal button
+    val KeyLight = Color(0xFF3A3A40)   // the OK button, a bit lighter so it stands out
+    val Icon = Color.White             // every icon and every word on a button
+    val StatusText = Color(0xFFB0B0B8) // only the status line under the TV name is gray
     val Power = Color(0xFFE53935)
     val Connected = Color(0xFF43A047)
     val Disconnected = Color(0xFFE53935)

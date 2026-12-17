@@ -124,6 +124,10 @@ Start with the brand Ahmed owns. If he owns none of the three, start with Google
       v3 (2026-12-16): remote never scrolls (shrinks D-pad, then keys down to 36 dp, on short screens); TV status in the
       top row ("Searching for TVs...", "Press Accept on the TV", name + Connected); tap it = TV list as a bottom sheet.
       Checked on the emulator at 360x640, 411x891, 480x1000 and as a release build. Upload v3 (v2 was never uploaded).
+      v4 (2026-12-16): Final design v2. Full brightness always (no dimming; with no TV a tap opens the TV list),
+      lighter keys, solid red Power, icons 26 dp (arrows 28), labels 16 sp SemiBold, D-pad 75% of the width,
+      Back/Home/Mute spread over the CH/VOL height, equal row gaps. YouTube/Netflix text shrinks (15 to 12 sp) to fit.
+      Input icon = standard Material Input, never mirrored. Upload v4 instead of v3 if v3 is not uploaded yet.
       Play Console account created and fee paid by Ahmed (2026-12-16). Next: create the app, internal test, then
       closed test with 12+ testers for 14 days (new personal account rule) before production.
       Still to do for the listing: phone screenshots (2+; remote, saved TVs, found TVs, connection helper), later with the TV.
