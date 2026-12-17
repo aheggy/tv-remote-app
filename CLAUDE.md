@@ -156,3 +156,7 @@ real experience, not just a finished app.
 - Keep brand code inside its driver. Don't add a brand that isn't in scope without asking.
 - Don't use TV brand logos; brand names only to say which TVs work.
 - When something fails on a real TV, write one line in `LESSONS.md` (create it if missing) so the next session knows.
+
+## BUILD-STORY.md rule
+
+Every time you plan or implement anything in this repo (new feature, design change, bug fix, new brand, release), update BUILD-STORY.md in the same commit. Add a dated Change log entry (what changed, why, key files, problems and fixes), update the Build timeline, Architecture or Project map if they changed, move finished items out of Plans and future work, add new plans there, and add a lesson or concept if something new was learned. Keep it simple and beginner-friendly.
