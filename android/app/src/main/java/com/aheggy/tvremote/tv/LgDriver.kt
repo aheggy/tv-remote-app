@@ -12,13 +12,8 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import org.json.JSONObject
 import java.io.IOException
-import java.security.SecureRandom
-import java.security.cert.X509Certificate
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
-import javax.net.ssl.SSLContext
-import javax.net.ssl.X509TrustManager
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -314,25 +309,7 @@ class LgDriver : TvDriver {
         waiting.clear()
     }
 
-    // An HTTP client for this one TV. Newer LG TVs use a self-signed certificate on port 3001,
-    // which normal checks would reject. We accept it, but ONLY when talking to this TV's
-    // home-network IP (see hostnameVerifier); this client is never used for anything else.
-    private fun makeClient(ip: String): OkHttpClient {
-        val acceptTvCertificate = object : X509TrustManager {
-            override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) {}
-            override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {}
-            override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
-        }
-        val ssl = SSLContext.getInstance("TLS").apply {
-            init(null, arrayOf(acceptTvCertificate), SecureRandom())
-        }
-        return OkHttpClient.Builder()
-            .sslSocketFactory(ssl.socketFactory, acceptTvCertificate)
-            .hostnameVerifier { host, _ -> host == ip && isLocalIp(host) }
-            .connectTimeout(4, TimeUnit.SECONDS)
-            // A small "are you there?" every 15 s. If the TV stops answering (unplugged, Wi-Fi gone),
-            // the socket fails and onDropped runs, instead of waiting for the next key press.
-            .pingInterval(15, TimeUnit.SECONDS)
-            .build()
-    }
+    // An HTTP client for this one TV. Newer LG TVs use a self-signed certificate on port 3001;
+    // localTvHttpClient accepts it, but ONLY for this TV's home-network IP (see LocalTls.kt).
+    private fun makeClient(ip: String): OkHttpClient = localTvHttpClient(ip)
 }

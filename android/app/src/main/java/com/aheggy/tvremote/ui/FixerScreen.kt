@@ -93,6 +93,16 @@ fun FixerScreen(
                 "LG: turn on \"LG Connect Apps\". On most LG TVs it's in Settings → Network, " +
                     "or Settings → General → Mobile TV On. Then tap Search again in step 2."
             )
+            Text(
+                "Samsung: if Deny was pressed once, the TV blocks this app. Go to Settings → General → " +
+                    "External Device Manager → Device Connection Manager → Device List, delete \"Steady Remote\", " +
+                    "then connect again and press Allow. To turn the TV on from the phone, turn on " +
+                    "\"Power on with mobile\" (Settings → General → Network → Expert settings)."
+            )
+            Text(
+                "Google TV (Sony, TCL, Philips, Hisense, Chromecast...): it must be on the same Wi-Fi as this phone. " +
+                    "If it still isn't found, restart it (unplug it for 10 seconds)."
+            )
         }
 
         // Step 4: type the IP by hand, for routers that block the search.

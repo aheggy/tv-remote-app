@@ -16,14 +16,17 @@ private const val TAG = "SsdpScanner"
 private const val SSDP_ADDRESS = "239.255.255.250"
 private const val SSDP_PORT = 1900
 
-// The kind of device we ask for. LG TVs answer to this. (Samsung gets its own line later.)
+// The kinds of device we ask for. LG and Samsung TVs answer to these.
 const val LG_SEARCH_TARGET = "urn:lge-com:service:webos-second-screen:1"
+const val SAMSUNG_SEARCH_TARGET = "urn:samsung.com:device:RemoteControlReceiver:1"
 
-// One TV that answered the search.
+// One TV that answered the search (SSDP for LG and Samsung, mDNS for Google TV).
 data class FoundTv(
     val ipAddress: String,
-    val uniqueId: String,   // stays the same when the router gives the TV a new IP
+    val uniqueId: String,       // stays the same when the router gives the TV a new IP
     val brand: TvBrand,
+    val name: String = "",      // the TV's own name, if it told us
+    val macAddress: String = "",// Samsung: for Wake-on-LAN
 )
 
 class SsdpScanner(context: Context) {
@@ -40,10 +43,14 @@ class SsdpScanner(context: Context) {
         val found = LinkedHashMap<String, FoundTv>()  // keyed by unique ID: a TV that answers twice is listed once
         try {
             DatagramSocket().use { socket ->
-                val message = searchMessage(LG_SEARCH_TARGET).toByteArray()
                 val group = InetAddress.getByName(SSDP_ADDRESS)
-                // UDP messages can get lost, so shout twice.
-                repeat(2) { socket.send(DatagramPacket(message, message.size, group, SSDP_PORT)) }
+                // UDP messages can get lost, so shout twice, once for each brand.
+                repeat(2) {
+                    for (target in listOf(LG_SEARCH_TARGET, SAMSUNG_SEARCH_TARGET)) {
+                        val message = searchMessage(target).toByteArray()
+                        socket.send(DatagramPacket(message, message.size, group, SSDP_PORT))
+                    }
+                }
 
                 val deadline = System.currentTimeMillis() + timeoutMs
                 val buffer = ByteArray(2048)
@@ -70,8 +77,15 @@ class SsdpScanner(context: Context) {
         } finally {
             lock.release()                                     // always give the battery saving back
         }
-        Log.d(TAG, "Scan done: found ${found.size} TV(s)")
-        found.values.toList()
+        // Samsung: confirm each one at http://<ip>:8001/api/v2/ (gives its name, MAC and the ID we keep).
+        // Other Samsung devices (soundbars...) answer the search too; they aren't TVs, so they drop out here.
+        val tvs = found.values.distinctBy { it.ipAddress + it.brand }.mapNotNull { tv ->
+            if (tv.brand != TvBrand.SAMSUNG) return@mapNotNull tv
+            val info = fetchSamsungInfo(tv.ipAddress) ?: return@mapNotNull null
+            tv.copy(uniqueId = info.id, name = info.name, macAddress = info.mac)
+        }
+        Log.d(TAG, "Scan done: found ${tvs.size} TV(s)")
+        tvs
     }
 }
 
@@ -84,7 +98,7 @@ private fun searchMessage(target: String) =
         "ST: $target\r\n" +
         "\r\n"
 
-// Reads one answer. Returns the TV if it's an LG TV on the home network, or null if not.
+// Reads one answer. Returns the TV if it's an LG or Samsung TV on the home network, or null if not.
 // `reply` is the text the device sent back, `fromIp` is the address it came from.
 fun parseSsdpReply(reply: String, fromIp: String): FoundTv? {
     // Step 1: split the answer into lines
@@ -96,9 +110,13 @@ fun parseSsdpReply(reply: String, fromIp: String): FoundTv? {
             ?.substringAfter(":")
             ?.trim()
 
-    // Step 3: is this an LG TV?
+    // Step 3: is this an LG or a Samsung TV?
     val st = header("ST") ?: return null
-    if (!st.equals(LG_SEARCH_TARGET, ignoreCase = true)) return null
+    val brand = when {
+        st.equals(LG_SEARCH_TARGET, ignoreCase = true) -> TvBrand.LG
+        st.equals(SAMSUNG_SEARCH_TARGET, ignoreCase = true) -> TvBrand.SAMSUNG
+        else -> return null
+    }
 
     // Step 4: take the ID between "uuid:" and "::"
     val usn = header("USN") ?: return null
@@ -109,5 +127,5 @@ fun parseSsdpReply(reply: String, fromIp: String): FoundTv? {
     if (!isLocalIp(fromIp)) return null
 
     // Step 6: we found one
-    return FoundTv(fromIp, id, TvBrand.LG)
+    return FoundTv(fromIp, id, brand)
 }

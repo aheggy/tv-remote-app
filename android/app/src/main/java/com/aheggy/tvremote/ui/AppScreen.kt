@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -27,6 +29,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -36,10 +39,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -48,6 +55,7 @@ import com.aheggy.tvremote.TvManager
 import com.aheggy.tvremote.UiState
 import com.aheggy.tvremote.tv.FoundTv
 import com.aheggy.tvremote.tv.SavedTv
+import com.aheggy.tvremote.tv.TvBrand
 import com.aheggy.tvremote.tv.isSameTvAs
 import com.aheggy.tvremote.tv.isSaved
 
@@ -114,6 +122,23 @@ fun AppScreen(modifier: Modifier = Modifier, manager: TvManager = viewModel()) {
         }
     }
 
+    // Google TV pairing: the TV shows a code, the person types it here.
+    state.codeRequest?.let { request ->
+        PairingCodeDialog(
+            wrongBefore = request.wrongBefore,
+            onSubmit = manager::submitCode,
+            onCancel = manager::cancelCode,
+        )
+    }
+
+    // A short message, shown once at the bottom of the screen (for example "Open a search box on the TV first").
+    LaunchedEffect(state.notice) {
+        state.notice?.let {
+            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+            manager.noticeShown()
+        }
+    }
+
     // choosingTv is true on first launch (no TV yet), after tapping the status, or after deleting the TV in use.
     if (hasPermission && !state.fixerOpen && state.choosingTv) {
         TvListSheet(
@@ -138,7 +163,12 @@ private fun topStatus(state: UiState): TopStatus {
         tv != null && c == Connection.Connected -> TopStatus(tvName(tv), "Connected", StatusSign.GREEN)
         tv != null && c == Connection.Connecting -> TopStatus(
             tvName(tv),
-            if (tv.pairingKey == null) "Press Accept on the TV" else "Connecting...",
+            when {
+                state.waking -> "Turning the TV on..."
+                state.codeRequest != null -> "Type the code shown on your TV"
+                tv.pairingKey == null -> firstPairingHint(tv.brand)
+                else -> "Connecting..."
+            },
             StatusSign.BUSY,
         )
         state.scanning -> TopStatus("Searching for TVs...", null, StatusSign.BUSY)
@@ -146,6 +176,45 @@ private fun topStatus(state: UiState): TopStatus {
         c is Connection.Failed -> TopStatus(tvName(tv), "Not connected. Tap for help", StatusSign.RED)
         else -> TopStatus(tvName(tv), "Disconnected", StatusSign.RED)
     }
+}
+
+// What to do on the TV the first time, by brand.
+private fun firstPairingHint(brand: TvBrand): String = when (brand) {
+    TvBrand.LG -> "Press Accept on the TV"
+    TvBrand.SAMSUNG -> "Press Allow on your TV"
+    TvBrand.GOOGLE_TV -> "Pairing with the TV..."      // then the code dialog opens
+}
+
+// "Type the code shown on your TV": Google TV pairing. The code is 6 characters, 0-9 and A-F.
+@Composable
+private fun PairingCodeDialog(wrongBefore: Boolean, onSubmit: (String) -> Unit, onCancel: () -> Unit) {
+    var code by rememberSaveable(wrongBefore) { mutableStateOf("") }
+    // Only 0-9 and A-F, at most 6, in capitals like on the TV.
+    val clean = { typed: String -> typed.uppercase().filter { it in '0'..'9' || it in 'A'..'F' }.take(6) }
+    AlertDialog(
+        onDismissRequest = {},                          // only Cancel closes it, so a stray tap doesn't stop pairing
+        title = { Text("Type the code shown on your TV") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = { code = clean(it) },
+                    placeholder = { Text("A1B2C3") },
+                    singleLine = true,
+                    isError = wrongBefore,
+                    supportingText = { Text(if (wrongBefore) "Code was wrong, try again." else "6 letters and numbers.") },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Characters,
+                        keyboardType = KeyboardType.Ascii,
+                        autoCorrectEnabled = false,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSubmit(code) }, enabled = code.length == 6) { Text("Pair") } },
+        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
+    )
 }
 
 // The TV's saved name, or "My TV" if no name is known yet.
@@ -271,7 +340,7 @@ private fun FoundTvList(
         found.isEmpty() && state.scannedOnce -> {
             Text(
                 if (state.savedTvs.isNotEmpty()) "No other TVs found."
-                else "No TVs found. Check that the TV is on and on the same Wi-Fi as this phone. " +
+                else "No TVs found on Wi-Fi. Check that the TV is on and on the same Wi-Fi as this phone. " +
                     "On LG, turn on \"LG Connect Apps\" in the TV's settings.",
                 style = MaterialTheme.typography.bodySmall
             )
@@ -290,10 +359,11 @@ private fun FoundTvList(
 fun FoundTvRow(tv: FoundTv, onClick: () -> Unit) {
     OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth()) {
-            // Top line: the TV's name
-            Text(brandName(tv.brand), style = MaterialTheme.typography.titleSmall)
-            // Bottom line: the IP, smaller
-            Text(tv.ipAddress, style = MaterialTheme.typography.bodySmall)
+            // Top line: the TV's own name if it told us, else the brand
+            Text(tv.name.ifBlank { brandName(tv.brand) }, style = MaterialTheme.typography.titleSmall)
+            // Bottom line: the brand (if the name is shown above) and the IP, smaller
+            val brand = if (tv.name.isNotBlank()) brandName(tv.brand) + " · " else ""
+            Text(brand + tv.ipAddress, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

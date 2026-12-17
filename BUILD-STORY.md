@@ -724,6 +724,21 @@ Newest at the bottom. Each entry: what changed, why, key files, problems and fix
   - Typos and spacing in `parseSsdpReply` (`SsdpScanner.kt`). No behavior change.
   - Not built here (no Android SDK in this session): build and run the unit tests in Android Studio.
 
+- **2026-12-17 (work in progress, NOT compiled yet)** Google TV / Android TV and Samsung support, next to LG:
+  - Why: Ahmed asked for both brands (Sony, TCL, Philips, Hisense, Chromecast with Google TV; Samsung Tizen 2016+).
+  - Shape: the existing `TvDriver` interface is the common "controller" (connect, sendKey incl. Power/YouTube/Netflix,
+    sendText, disconnect, drop listener). New drivers: `tv/androidtv/AndroidTvDriver.kt` (TLS + protobuf, pairing code
+    on 6467, control on 6466, certificate in the Android Keystore) and `tv/SamsungDriver.kt` (wss 8002, Allow popup,
+    token). `TvManager.driverFor` picks by the saved brand. The remote screen design is unchanged.
+  - Finding TVs: `TvScanner` runs SSDP (LG + Samsung, Samsung confirmed at `http://IP:8001/api/v2/`) and mDNS
+    (`MdnsScanner`, `_androidtvremote2._tcp`) together. Typed IPs: `BrandProbe.detectBrand`.
+  - Power on: Samsung with a saved MAC gets Wake-on-LAN (`WakeOnLan.kt`) when Power is tapped while not connected.
+  - New UI around the remote: "Type the code shown on your TV" dialog, brand-specific status, short notices,
+    TV names in the found list, Samsung and Google TV tips in the fixer; Keyboard button opens the Type window.
+  - Studied: androidtvremote2 (Apache-2.0) for the Android TV protocol; samsungtvws (LGPL-3.0) only for facts, no code.
+  - Not done yet: compile + unit tests (no Android SDK in this cloud session), learning notes in `docs/learning/`,
+    versionCode, release bundle, plan.md ticks. Next session: build in Android Studio and fix any compile errors.
+
 ---
 
 ## Quiz answers

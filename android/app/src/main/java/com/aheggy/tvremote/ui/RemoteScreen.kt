@@ -286,10 +286,11 @@ fun RemoteScreen(
     val vibrate = { view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY) }
     val press: (RemoteKey) -> Unit = { key ->
         vibrate()
-        if (connected) onPress(key)
+        // Power also goes to the manager when not connected: it may wake a TV that is off (Wake-on-LAN).
+        if (connected || key == RemoteKey.POWER) onPress(key)
         else onStatusClick()          // no TV yet: show the TV list instead of doing nothing
     }
-    // Is the "Type on the TV" window open? Nothing opens it for now (Keyboard has no action yet).
+    // Is the "Type on the TV" window open? The Keyboard button opens it.
     var typing by remember { mutableStateOf(false) }
 
     // BoxWithConstraints: a Box that tells its content how much room it really has (maxWidth, maxHeight).
@@ -355,8 +356,11 @@ fun RemoteScreen(
                 IconKey(R.drawable.ic_settings, "Settings", d, key) { press(RemoteKey.SETTINGS) }
                 AppButton("YouTube", R.drawable.ic_play_arrow, d, pillLook) { press(RemoteKey.YOUTUBE) }
                 AppButton("Netflix", R.drawable.ic_movie, d, pillLook) { press(RemoteKey.NETFLIX) }
-                // No action yet (Ahmed, 2026-12-16). To use the Type window again: `typing = true` here.
-                IconKey(R.drawable.ic_keyboard, "Keyboard", d, key) { vibrate() }
+                // Opens the Type window. If the TV can't take text, the manager shows a short message.
+                IconKey(R.drawable.ic_keyboard, "Keyboard", d, key) {
+                    vibrate()
+                    if (connected) typing = true else onStatusClick()
+                }
             }
 
             Gap()
@@ -914,7 +918,7 @@ private fun HoldKey(
 // ---------- Keyboard window ----------
 
 // The keyboard window: type here, and it appears in the text box open on the TV.
-// Kept for when the Keyboard button gets its action back. (A normal Android dialog: not scaled.)
+// Opened by the Keyboard button. (A normal Android dialog: not scaled.)
 @Composable
 private fun TypeDialog(onSend: (String) -> Unit, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf("") }

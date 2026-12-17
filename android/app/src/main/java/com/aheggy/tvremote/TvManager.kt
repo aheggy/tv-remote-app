@@ -7,8 +7,16 @@ import androidx.lifecycle.viewModelScope
 import com.aheggy.tvremote.data.SavedTvStore
 import com.aheggy.tvremote.tv.FoundTv
 import com.aheggy.tvremote.tv.LgDriver
-import com.aheggy.tvremote.tv.SsdpScanner
+import com.aheggy.tvremote.tv.PairingCodeAsker
 import com.aheggy.tvremote.tv.RemoteKey
+import com.aheggy.tvremote.tv.SamsungDriver
+import com.aheggy.tvremote.tv.TvOffException
+import com.aheggy.tvremote.tv.TvScanner
+import com.aheggy.tvremote.tv.TypingNotSupportedException
+import com.aheggy.tvremote.tv.androidtv.AndroidTvDriver
+import com.aheggy.tvremote.tv.detectBrand
+import com.aheggy.tvremote.tv.macBytes
+import com.aheggy.tvremote.tv.sendWakeOnLan
 import com.aheggy.tvremote.tv.SavedTv
 import com.aheggy.tvremote.tv.TvBrand
 import com.aheggy.tvremote.tv.TvDriver
@@ -19,6 +27,7 @@ import com.aheggy.tvremote.tv.WifiCheck
 import com.aheggy.tvremote.tv.wifiChecks
 import com.aheggy.tvremote.tv.isLocalIp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +40,9 @@ private const val TAG = "TvManager"
 
 // How long to wait before each automatic retry when the TV doesn't answer.
 private val RETRY_DELAYS_MS = listOf(1_000L, 3_000L, 8_000L)
+
+// After Wake-on-LAN, a Samsung needs some seconds before its network answers.
+private const val WAKE_WAIT_MS = 4_000L
 
 // Where we are with the TV.
 sealed interface Connection {
@@ -51,13 +63,19 @@ data class UiState(
     val scannedOnce: Boolean = false,     // so "No TVs found" shows only after a real search
     val fixerOpen: Boolean = false,       // show the connection fixer instead of the remote
     val savedTvs: List<SavedTv> = emptyList(),  // every TV the user added, for the "Your TVs" list
+    val codeRequest: CodeRequest? = null, // Google TV pairing: show "Type the code shown on your TV"
+    val waking: Boolean = false,          // sent Wake-on-LAN, waiting for the TV to come on
+    val notice: String? = null,           // a short message to show once (for example "This TV can't take typing")
 )
+
+// The pairing-code dialog is open. wrongBefore = the last code was wrong.
+data class CodeRequest(val wrongBefore: Boolean)
 
 // The TV manager: the screen calls this, and this hands each press to the right brand's driver.
 // It's a ViewModel, so it survives screen rotation and keeps the connection open.
 class TvManager(app: Application) : AndroidViewModel(app) {
     private val store = SavedTvStore(app)
-    private val scanner = SsdpScanner(app)
+    private val scanner = TvScanner(app)
     private var driver: TvDriver? = null
     private var connectJob: Job? = null
     private var scanJob: Job? = null
@@ -108,13 +126,17 @@ class TvManager(app: Application) : AndroidViewModel(app) {
             val saved = store.findByUniqueId(found.uniqueId)
                 ?: store.findByIp(found.ipAddress)?.takeIf { it.brand == found.brand }
             val tv = (saved ?: SavedTv(
-                name = "",
+                name = found.name,             // the TV's own name, if the scan gave one
                 ipAddress = found.ipAddress,
                 uniqueId = found.uniqueId,
                 pairingKey = null,
                 lastUsedAt = System.currentTimeMillis(),
                 brand = found.brand,
-            )).copy(ipAddress = found.ipAddress, uniqueId = found.uniqueId)  // keep the newest IP and the ID
+            )).copy(
+                ipAddress = found.ipAddress,   // keep the newest IP and the ID
+                uniqueId = found.uniqueId,
+                macAddress = found.macAddress.ifBlank { saved?.macAddress.orEmpty() },
+            )
             connect(tv)
         }
     }
@@ -129,14 +151,13 @@ class TvManager(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             // Already saved? Reuse it, so we keep its pairing key and don't ask the TV again.
             val tv = store.findByIp(ip) ?: SavedTv(
-                name = "",               // the driver fills in the TV's model name
+                name = "",               // the driver fills in the TV's name
                 ipAddress = ip,
-                uniqueId = "",           // filled in by discovery in Phase 3
+                uniqueId = "",           // the Samsung driver fills it in; LG and Google TV get it from a scan
                 pairingKey = null,
                 lastUsedAt = System.currentTimeMillis(),
-                // The only brand so far. When Samsung / Google TV arrive, the fixer must ask the brand
-                // (or try each driver), because a typed IP doesn't say which TV it is.
-                brand = TvBrand.LG,
+                // A typed IP doesn't say the brand, so we knock on each brand's door (BrandProbe.kt).
+                brand = detectBrand(ip),
             )
             connect(tv)
         }
@@ -213,14 +234,50 @@ class TvManager(app: Application) : AndroidViewModel(app) {
                 d.sendText(text)
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: TypingNotSupportedException) {
+                showNotice(e.message ?: "This TV can't take typing from the phone.")
             } catch (e: Exception) {
-                Log.d(TAG, "Typing failed: ${e.message}")   // for example, no text box open on the TV
+                Log.d(TAG, "Typing failed: ${e.message}")
+                showNotice("Couldn't send the text to the TV.")
             }
         }
     }
 
+    // --- Short messages and the pairing code ---
+
+    private fun showNotice(message: String) = _state.update { it.copy(notice = message) }
+
+    // The screen showed the notice: don't show it again.
+    fun noticeShown() = _state.update { it.copy(notice = null) }
+
+    // Google TV shows a code; the driver waits here until the person types it (or cancels).
+    private var codeAnswer: CompletableDeferred<String?>? = null
+    private val codeAsker = PairingCodeAsker { wrongBefore ->
+        val answer = CompletableDeferred<String?>()
+        codeAnswer = answer
+        _state.update { it.copy(codeRequest = CodeRequest(wrongBefore)) }
+        try {
+            answer.await()
+        } finally {
+            codeAnswer = null
+            _state.update { it.copy(codeRequest = null) }
+        }
+    }
+
+    fun submitCode(code: String) {
+        codeAnswer?.complete(code)
+    }
+
+    fun cancelCode() {
+        codeAnswer?.complete(null)
+    }
+
     // A remote button was pressed.
     fun press(key: RemoteKey) {
+        if (key == RemoteKey.POWER && _state.value.connection != Connection.Connected) {
+            powerOn()
+            return
+        }
         val d = driver ?: return
         if (_state.value.connection != Connection.Connected) return
         viewModelScope.launch {
@@ -233,6 +290,25 @@ class TvManager(app: Application) : AndroidViewModel(app) {
                 Log.d(TAG, "Send failed, reconnecting: ${e.message}")
                 _state.value.tv?.let { connect(it, thenSend = key) }
             }
+        }
+    }
+
+    // Power was pressed while not connected: the TV may be off.
+    // Samsung turns its network off when off, so we wake it with Wake-on-LAN (needs the MAC we saved),
+    // then connect. Without a MAC (LG, Google TV), the TV list opens, as for any key.
+    private fun powerOn() {
+        val tv = _state.value.tv
+        if (tv == null || macBytes(tv.macAddress) == null) {
+            changeTv()
+            return
+        }
+        connectJob?.cancel()
+        _state.update { it.copy(connection = Connection.Connecting, waking = true) }
+        connectJob = viewModelScope.launch {
+            Log.d(TAG, "Sending Wake-on-LAN")
+            sendWakeOnLan(tv.macAddress, tv.ipAddress)
+            delay(WAKE_WAIT_MS)
+            connect(tv, retriesLeft = RETRY_DELAYS_MS.size, quiet = true)
         }
     }
 
@@ -285,7 +361,7 @@ class TvManager(app: Application) : AndroidViewModel(app) {
         _state.update {
             if (quiet) it.copy(tv = tv, connection = Connection.Connecting)
             // back to the remote to show progress
-            else it.copy(tv = tv, connection = Connection.Connecting, choosingTv = false, ipError = null, fixerOpen = false)
+            else it.copy(tv = tv, connection = Connection.Connecting, choosingTv = false, ipError = null, fixerOpen = false, waking = false)
         }
 
         connectJob = viewModelScope.launch {
@@ -297,13 +373,22 @@ class TvManager(app: Application) : AndroidViewModel(app) {
                 driver = d
                 // The driver calls this from its own thread; launch hops back to the app's main thread.
                 d.setDropListener { viewModelScope.launch { onDriverDropped(d) } }
-                _state.update { it.copy(tv = connected, connection = Connection.Connected) }
+                _state.update { it.copy(tv = connected, connection = Connection.Connected, waking = false) }
                 thenSend?.let { runCatching { d.sendKey(it) } }
             } catch (e: CancellationException) {
                 d.disconnect()
                 throw e
             } catch (e: TvRefusedException) {
                 fail(e.message ?: "The TV said no.")
+            } catch (e: TvOffException) {
+                // It answered, but it's asleep. A Samsung with a saved MAC can be woken with Power.
+                if (retriesLeft > 0 && _state.value.waking) {
+                    val wait = RETRY_DELAYS_MS[RETRY_DELAYS_MS.size - retriesLeft]
+                    delay(wait)                                // still waking up: give it a little longer
+                    connect(tv, thenSend, rescanned = true, retriesLeft = retriesLeft - 1, quiet = quiet)
+                    return@launch
+                }
+                fail(offMessage(tv))
             } catch (e: Exception) {
                 Log.d(TAG, "Connect failed: ${e.message}")
                 // Maybe the router gave the TV a new IP. Look for it by its unique ID, without asking the user.
@@ -322,28 +407,44 @@ class TvManager(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 fail(
-                    "Couldn't reach the TV at ${tv.ipAddress}. Check that the TV is on " +
-                        "and on the same Wi-Fi as this phone${brandTip(tv.brand)}."
+                    if (_state.value.waking) offMessage(tv)
+                    else "TV not found on Wi-Fi. Check that the TV is turned on and on the same Wi-Fi as this phone" +
+                        "${brandTip(tv.brand)}.${powerTip(tv)}"
                 )
             }
         }
     }
 
-    // The TV setting that most often blocks phone remotes, by brand (end of the "couldn't reach" message).
+    // The TV setting that most often blocks phone remotes, by brand (end of the "not found" message).
     private fun brandTip(brand: TvBrand): String = when (brand) {
         TvBrand.LG -> ", and that \"LG Connect Apps\" is on in the TV's settings"
-        TvBrand.SAMSUNG, TvBrand.GOOGLE_TV -> ""   // tips added with their drivers (Phase 4)
+        TvBrand.SAMSUNG -> ""
+        TvBrand.GOOGLE_TV -> ". Restarting the TV or the Chromecast often helps"
     }
 
-    private fun fail(message: String) = _state.update { it.copy(connection = Connection.Failed(message)) }
+    // A Samsung that is off can be woken with Power (Wake-on-LAN), if we know its MAC.
+    private fun powerTip(tv: SavedTv): String =
+        if (macBytes(tv.macAddress) != null) " If it's off, tap Power to turn it on." else ""
+
+    private fun offMessage(tv: SavedTv): String = when {
+        macBytes(tv.macAddress) != null ->
+            "TV is off. Tap Power to turn it on. If it doesn't come on, turn on \"Power on with mobile\" " +
+                "(or \"Network standby\") in the TV's settings: Settings → General → Network → Expert settings."
+        else -> "TV is off. Turn it on with its own remote or button, then tap Try again."
+    }
+
+    private fun fail(message: String) =
+        _state.update { it.copy(connection = Connection.Failed(message), waking = false) }
 
     // One driver per brand. Adding a brand means one new line here, never a screen change.
     private fun driverFor(brand: TvBrand): TvDriver = when (brand) {
         TvBrand.LG -> LgDriver()
-        TvBrand.SAMSUNG, TvBrand.GOOGLE_TV -> error("$brand isn't supported yet")
+        TvBrand.SAMSUNG -> SamsungDriver()
+        TvBrand.GOOGLE_TV -> AndroidTvDriver(codeAsker)   // asks for the TV's code through the dialog
     }
 
     override fun onCleared() {
+        cancelCode()
         driver?.setDropListener(null)
         driver?.disconnect()
     }

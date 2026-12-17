@@ -59,6 +59,7 @@ class SavedTvStore(private val context: Context) {
                     .put("ip", tv.ipAddress)
                     .put("uniqueId", tv.uniqueId)
                     .put("lastUsedAt", tv.lastUsedAt)
+                    .put("mac", tv.macAddress)
                     // Never saved as plain text.
                     .put("pairingKeyEncrypted", tv.pairingKey?.let { vault.encrypt(it) } ?: JSONObject.NULL)
             )
@@ -79,6 +80,7 @@ class SavedTvStore(private val context: Context) {
                 pairingKey = if (o.isNull("pairingKeyEncrypted")) null else vault.decrypt(o.getString("pairingKeyEncrypted")),
                 lastUsedAt = o.optLong("lastUsedAt"),
                 brand = brand,
+                macAddress = o.optString("mac"),     // older saves have none: empty
             )
         }
     }

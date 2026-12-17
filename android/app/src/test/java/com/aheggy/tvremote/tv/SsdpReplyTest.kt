@@ -32,10 +32,20 @@ class SsdpReplyTest {
     }
 
     @Test
-    fun ignoresDevicesThatAreNotLgTvs() {
+    fun ignoresDevicesThatAreNotTvs() {
         // A router answering a different search.
         val router = lgReply.replace("urn:lge-com:service:webos-second-screen:1", "urn:schemas-upnp-org:device:InternetGatewayDevice:1")
         assertNull(parseSsdpReply(router, "192.168.1.1"))
+    }
+
+    @Test
+    fun readsASamsungTv() {
+        // A Samsung reply to its own search. The scanner then confirms it at http://<ip>:8001/api/v2/.
+        val samsung = lgReply
+            .replace("urn:lge-com:service:webos-second-screen:1", "urn:samsung.com:device:RemoteControlReceiver:1")
+        val tv = parseSsdpReply(samsung, "192.168.1.70")
+        assertEquals(TvBrand.SAMSUNG, tv?.brand)
+        assertEquals("12345678-abcd-ef00-1234-0123456789ab", tv?.uniqueId)
     }
 
     @Test

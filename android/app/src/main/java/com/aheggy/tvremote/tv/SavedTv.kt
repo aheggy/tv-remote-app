@@ -1,6 +1,7 @@
 package com.aheggy.tvremote.tv
 
 // Which kind of TV this is, so we know which driver to use.
+// GOOGLE_TV covers every TV or box that runs Google TV / Android TV (Sony, TCL, Philips, Hisense, Chromecast...).
 enum class TvBrand { SAMSUNG, LG, GOOGLE_TV }
 
 
@@ -12,7 +13,9 @@ data class SavedTv(
     val pairingKey: String?,
     val lastUsedAt: Long,
     val brand: TvBrand,
-
+    // The TV's Wi-Fi MAC address, like "aa:bb:cc:dd:ee:ff". Needed to wake a Samsung that is off
+    // (Wake-on-LAN). Empty if we don't know it.
+    val macAddress: String = "",
 ) {
     // When printed (for example in a log), hide the pairing key: it's a secret.
     override fun toString() =
